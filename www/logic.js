@@ -7,7 +7,7 @@
   'use strict';
 
   const APP = 'gourde-pixel';
-  const VERSION = '0.1.2';
+  const VERSION = '0.1.4';
   const STORE_KEY = 'gp_v1';
   const LOG_MAX = 200;
   const GOAL_MIN = 500, GOAL_MAX = 5000, GOAL_DEFAULT = 1500;
@@ -318,9 +318,22 @@
     return true;
   }
 
+  /** Raccourci d'icône (appui long, manifeste « shortcuts ») : lit ?action=… et dit quoi faire.
+   *  « verre » reprend la taille du dernier verre du jour, sinon 250 ml. */
+  function shortcutAction(search, s) {
+    let a = '';
+    try { a = new URLSearchParams(search || '').get('action') || ''; } catch (e) { return null; }
+    if (a === 'verre') {
+      const last = s && Array.isArray(s.today) && s.today.length ? s.today[s.today.length - 1] : 0;
+      return { type: 'verre', ml: GLASSES.includes(last) ? last : 250 };
+    }
+    if (a === 'journee') return { type: 'journee' };
+    return null;
+  }
+
   return {
     APP, VERSION, STORE_KEY, LOG_MAX, GOAL_MIN, GOAL_MAX, GOAL_DEFAULT, GLASSES, PRICES, INTERVALS, SKINS, skinsVisibles, appliquerSaison, choisirSkin,
     dayKey, addDays, clampGoal, freshState, loadState, rollover, todayMl, drink, undo, setGoal,
-    level, mood, streak, week, logEvent, feedbackExport, feedbackSummary, sprite
+    level, mood, streak, week, logEvent, feedbackExport, feedbackSummary, sprite, shortcutAction
   };
 });

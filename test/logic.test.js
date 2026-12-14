@@ -128,3 +128,15 @@ test('Labo coupé : rien n\'est journalisé', () => {
   assert.equal(s.log.length, 0);
   assert.equal(GP.loadState(JSON.stringify({ labo: false }), fixed).labo, false);
 });
+
+test('raccourcis d’icône : action lue dans l’adresse', () => {
+  const s = GP.freshState(fixed);
+  assert.deepEqual(GP.shortcutAction('?action=verre', s), { type: 'verre', ml: 250 });
+  s.today = [500];
+  assert.deepEqual(GP.shortcutAction('?action=verre', s), { type: 'verre', ml: 500 });
+  s.today = [777];
+  assert.equal(GP.shortcutAction('?action=verre', s).ml, 250);
+  assert.deepEqual(GP.shortcutAction('?action=journee', s), { type: 'journee' });
+  assert.equal(GP.shortcutAction('', s), null);
+  assert.equal(GP.shortcutAction('?action=pirate', s), null);
+});
