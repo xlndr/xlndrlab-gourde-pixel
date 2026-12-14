@@ -26,7 +26,13 @@ const { chromium } = require('playwright');
   // hors ligne
   await p.context().setOffline(true); await p.reload(); await p.waitForTimeout(400);
   if (await p.textContent('#ml') !== '1250') throw new Error('hors ligne');
+  // raccourci d'icône « +1 verre » (hors ligne aussi) : même taille que le dernier verre, adresse nettoyée
+  await p.goto('http://localhost:8080/?action=verre'); await p.waitForTimeout(400);
+  if (await p.textContent('#ml') !== '1500') throw new Error('raccourci +1 verre');
+  if (new URL(p.url()).search) throw new Error('adresse du raccourci non nettoyée');
+  await p.reload(); await p.waitForTimeout(300);
+  if (await p.textContent('#ml') !== '1500') throw new Error('raccourci compté deux fois');
   await b.close();
   if (errs.length) { console.error(errs.join('\n')); process.exit(1); }
-  console.log('Parcours OK (boire, note, annuler, suivi, offre, porte mystère, sauvegarde, hors ligne)');
+  console.log('Parcours OK (boire, note, annuler, suivi, offre, porte mystère, sauvegarde, hors ligne, raccourci)');
 })().catch(e => { console.error(e); process.exit(1); });
