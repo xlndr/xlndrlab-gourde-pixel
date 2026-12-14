@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Gourde pixel – ta bestiole qui boit avec toi</title>
+<meta name="description" content="Une bestiole pixel se remplit à chaque verre d'eau. Hors ligne, sans compte, sans pub.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#14203f">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>
+:root{--ink:#14203f;--bg:#14203f;--bg2:#1e3164;--cream:#f4fbff;--sky:#bfe9ff;--blue:#3d8bff;--yellow:#ffd34e;--pink:#ff6fa5;--mint:#6fdc9a;--grey:#8ea3c7}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--cream);font-family:'Pixelify Sans',monospace;font-size:17px}
+body{background:radial-gradient(circle at 50% 25%,#2a4a8a 0,var(--bg) 65%) fixed}
+#app{max-width:460px;margin:0 auto;padding:calc(10px + env(safe-area-inset-top)) 14px calc(84px + env(safe-area-inset-bottom))}
+.pf{font-family:'Press Start 2P',monospace}
+h1{font-family:'Press Start 2P';font-size:16px;color:var(--yellow);text-shadow:2px 2px 0 var(--pink),4px 4px 0 #000;margin:4px 0 2px;letter-spacing:1px}
+h2{font-family:'Press Start 2P';font-size:11px;color:var(--sky);margin:18px 0 8px}
+.top{display:flex;justify-content:space-between;align-items:center}
+.streak{font-family:'Press Start 2P';font-size:10px;color:var(--yellow);background:#0007;border:2px solid #000;padding:6px 8px}
+.btn{font-family:'Press Start 2P',monospace;font-size:10px;line-height:1.4;padding:11px 10px;background:var(--yellow);color:var(--ink);border:3px solid #000;box-shadow:0 4px 0 #000;cursor:pointer;min-height:44px}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 #000}
+.btn.sky{background:var(--sky)}.btn.pink{background:var(--pink);color:#fff}.btn.mint{background:var(--mint)}.btn.ghost{background:transparent;color:var(--cream);border-color:var(--grey);box-shadow:none}
+.btn.sm{font-size:8px;padding:8px;min-height:36px}
+.box{background:var(--cream);color:var(--ink);border:3px solid #000;box-shadow:0 5px 0 #000;padding:12px}
+canvas.px{image-rendering:pixelated;image-rendering:crisp-edges;display:block}
+#pet{width:min(72vw,288px);height:min(72vw,288px);margin:4px auto 0;cursor:pointer}
+.bubble{position:relative;margin:2px auto 6px;max-width:300px;text-align:center;font-size:16px;min-height:1.4em}
+.meter{display:flex;align-items:center;gap:8px;justify-content:center;font-family:'Press Start 2P';font-size:11px}
+.bar{height:16px;border:3px solid #000;background:#0b1430;flex:1;max-width:220px;position:relative}
+.bar i{position:absolute;inset:0;width:0;background:repeating-linear-gradient(90deg,var(--blue) 0 8px,#5aa0ff 8px 16px);transition:width .25s}
+.glasses{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}
+.glasses .btn{padding:10px 2px}
+.row{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;margin-top:10px}
+.week{display:flex;align-items:flex-end;gap:6px;height:110px;padding:8px;background:#0b1430;border:3px solid #000}
+.week div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:12px;color:var(--grey)}
+.week b{display:block;width:100%;background:var(--blue);border:2px solid #000;min-height:4px}
+.week b.ok{background:var(--mint)}
+.week .today{color:var(--yellow)}
+.skins{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.skin{font-family:inherit;background:#0b1430;border:3px solid #000;padding:4px;cursor:pointer;position:relative;text-align:center;font-size:12px;color:var(--cream)}
+.skin canvas{width:100%;aspect-ratio:1}
+.skin.on{border-color:var(--yellow)}
+.skin .lock{position:absolute;top:2px;right:4px;font-size:12px}
+label{display:block;margin:10px 0 4px}
+select{width:100%;font:inherit;padding:8px;border:3px solid #000;background:var(--cream);color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--yellow);min-height:44px}
+.small{font-size:14px;color:var(--grey);line-height:1.4}
+.small a{color:var(--sky)}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;gap:6px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:#0b1430;border-top:3px solid #000}
+nav button{flex:1;max-width:150px}
+nav button.on{background:var(--sky)}
+section[hidden]{display:none}
+.modal{position:fixed;inset:0;background:#000b;display:flex;align-items:center;justify-content:center;padding:16px;z-index:9}
+.modal[hidden]{display:none}
+.modal .box{max-width:380px;width:100%}
+.modal h3{font-family:'Press Start 2P';font-size:12px;margin:0 0 10px;line-height:1.5}
+.stars{display:flex;gap:6px;justify-content:center;margin:8px 0}
+.stars button{font-size:26px;background:none;border:none;cursor:pointer;padding:4px;min-width:44px;min-height:44px}
+.toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:var(--yellow);color:var(--ink);border:3px solid #000;padding:10px 14px;font-size:15px;z-index:10;max-width:90vw;text-align:center}
+.toast[hidden]{display:none}
+.note{font-size:13px;color:var(--grey);text-align:center;margin-top:16px}
+textarea{width:100%;height:120px;font:12px monospace;border:3px solid #000}
+</style>
+</head>
+<body>
+<div id="app">
+  <section id="s-home">
+    <div class="top"><h1>GOURDE<br>PIXEL</h1><span class="streak" id="streak" title="Jours d'affilée avec l'objectif atteint">🔥 0</span></div>
+    <canvas id="pet" class="px" width="24" height="24" aria-label="Ta bestiole"></canvas>
+    <p class="bubble" id="say" aria-live="polite"></p>
+    <div class="meter"><span id="ml">0</span><div class="bar"><i id="fill"></i></div><span id="goalTxt">1500</span></div>
+    <div class="glasses" id="glasses"></div>
+    <div class="row"><button class="btn ghost sm" id="undo">Annuler</button><button class="btn ghost sm" id="custom">+ Autre</button></div>
+    <p class="note" id="remindTxt"></p>
+  </section>
+
+  <section id="s-stats" hidden>
+    <h2>7 DERNIERS JOURS</h2>
+    <div class="week" id="week"></div>
+    <p class="small" id="statTxt"></p>
+    <h2>TES BESTIOLES</h2>
+    <div class="skins" id="skins"></div>
+    <p class="small">Gloup est gratuite. Les autres viendront avec la Gourde à vie.</p>
+    <div class="row"><button class="btn pink" id="buy">GOURDE À VIE</button></div>
+  </section>
+
+  <section id="s-set" hidden>
+    <h2>RÉGLAGES</h2>
+    <label for="goal">Objectif du jour : <b id="goalVal">1500</b> ml</label>
+    <input type="range" id="goal" min="500" max="5000" step="50">
+    <p class="small">Repère courant : environ 1 à 1,5 litre d’eau par jour pour un·e adulte, plus s’il fait chaud ou si tu bouges. Gourde pixel est un jeu, pas un conseil médical : demande à un·e soignant·e si tu as un doute.</p>
+    <label for="remind">Rappels</label>
+    <select id="remind">
+      <option value="0">Coupés</option>
+      <option value="60">Toutes les heures</option>
+      <option value="90">Toutes les 1 h 30</option>
+      <option value="120">Toutes les 2 h</option>
+    </select>
+    <p class="small" id="remindHelp">Dans le navigateur, les rappels marchent tant que Gourde pixel est ouverte (même en arrière-plan). Les rappels en tâche de fond arrivent avec l'app Android.</p>
+
+    <h2>LE LABO</h2>
+    <p class="small">Le Labo garde sur ton téléphone quelques chiffres anonymes (au jour près, sans heure ni nom). Rien ne part sans ton appui sur « Envoyer mes données ».</p>
+    <div class="box" id="door">
+      <b>Porte mystère :</b> tu voudrais un widget sur l'écran d'accueil qui montre ta bestiole ?
+      <div class="row"><button class="btn mint sm" data-door="oui">Oui !</button><button class="btn sky sm" data-door="non">Bof</button></div>
+    </div>
+    <div class="row">
+      <button class="btn sky sm" id="rate">Noter le jeu</button>
+      <button class="btn mint sm" id="send">Envoyer mes données</button>
+    </div>
+    <div class="row"><button class="btn ghost sm" id="reset">Tout remettre à zéro</button></div>
+    <p class="small" style="text-align:center"><a href="legal.html">Mentions légales et confidentialité</a> · <a id="kofi" href="https://ko-fi.com/xlndr" target="_blank" rel="noopener">Soutenir xlndr sur Ko-fi</a><br>Gourde pixel <span id="ver"></span> · xlndr lab</p>
+  </section>
+</div>
+
+<nav>
+  <button class="btn sm on" data-tab="home">BOIRE</button>
+  <button class="btn sm" data-tab="stats">SUIVI</button>
+  <button class="btn sm" data-tab="set">RÉGLAGES</button>
+</nav>
+
+<div class="modal" id="m-pay" hidden role="dialog" aria-modal="true" aria-labelledby="payT">
+  <div class="box">
+    <h3 id="payT">GOURDE À VIE</h3>
+    <p>Un seul paiement, pour toujours :</p>
+    <ul>
+      <li>4 bestioles en plus (Menthol, Pêchou, Minuit, Zesty)</li>
+      <li>Thèmes de couleur</li>
+      <li>Objectifs par jour de la semaine</li>
+    </ul>
+    <p style="text-align:center"><b class="pf" id="price" style="font-size:16px">2,99 €</b><br><span class="small" style="color:#445">sans abonnement, sans pub</span></p>
+    <div class="row"><button class="btn pink" id="payGo">JE LA VEUX</button><button class="btn ghost sm" id="payNo" style="color:var(--ink);border-color:var(--ink)">Plus tard</button></div>
+  </div>
+</div>
+
+<div class="modal" id="m-soon" hidden role="dialog" aria-modal="true" aria-labelledby="soonT">
+  <div class="box">
+    <h3 id="soonT">PAS ENCORE EN VENTE</h3>
+    <p>Merci ! Gourde pixel est en test : rien n'est vendu et rien n'est débité. Ton clic nous dit que l'idée te plaît.</p>
+    <div class="row"><button class="btn" data-close>OK</button></div>
+  </div>
+</div>
+
+<div class="modal" id="m-rate" hidden role="dialog" aria-modal="true" aria-labelledby="rateT">
+  <div class="box">
+    <h3 id="rateT">TU AIMES GOURDE PIXEL ?</h3>
+    <div class="stars" id="stars"></div>
+    <div class="row"><button class="btn ghost sm" data-close style="color:var(--ink);border-color:var(--ink)">Pas maintenant</button></div>
+  </div>
+</div>
+
+<div class="modal" id="m-send" hidden role="dialog" aria-modal="true" aria-labelledby="sendT">
+  <div class="box">
+    <h3 id="sendT">TES DONNÉES DU LABO</h3>
+    <p class="small" style="color:#445">Le partage de ton téléphone n'est pas dispo ici. Copie ce texte et envoie-le à xlndr par le moyen de ton choix.</p>
+    <textarea id="sendTxt" readonly></textarea>
+    <div class="row"><button class="btn sky sm" id="copy">Copier</button><button class="btn sm" data-close>Fermer</button></div>
+  </div>
+</div>
+
+<div class="modal" id="m-custom" hidden role="dialog" aria-modal="true" aria-labelledby="customT">
+  <div class="box">
+    <h3 id="customT">COMBIEN ?</h3>
+    <label for="customMl">Quantité en ml</label>
+    <input id="customMl" type="number" inputmode="numeric" min="10" max="2000" step="10" value="200" style="width:100%;font:inherit;padding:8px;border:3px solid #000">
+    <div class="row"><button class="btn mint" id="customGo">GLOUP !</button><button class="btn ghost sm" data-close style="color:var(--ink);border-color:var(--ink)">Annuler</button></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script src="logic.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

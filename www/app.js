@@ -1,0 +1,243 @@
+/* Gourde pixel : interface. Toute la logique testable est dans logic.js (window.GP). */
+(function () {
+  'use strict';
+  const GP = window.GP;
+  const $ = id => document.getElementById(id);
+  const IS_ANDROID_APP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  const PLATEFORME = IS_ANDROID_APP ? 'android' : 'web';
+
+  let s;
+  try { s = GP.loadState(localStorage.getItem(GP.STORE_KEY)); } catch (e) { s = GP.freshState(); }
+  const save = () => { try { localStorage.setItem(GP.STORE_KEY, JSON.stringify(s)); } catch (e) { /* stockage plein ou bloqué */ } };
+  const log = (type, data) => { GP.logEvent(s, type, data); save(); };
+
+  const COLORS = { contour: '#0b1430', reflet: '#ffffff', joue: '#ff9cc0', langue: '#ff6f8f' };
+  const skinOf = id => GP.SKINS.find(k => k.id === id) || GP.SKINS[0];
+
+  function paint(cv, lv, md, frame, skin) {
+    const ctx = cv.getContext('2d');
+    ctx.clearRect(0, 0, 24, 24);
+    for (const p of GP.sprite(lv, md, frame)) {
+      ctx.fillStyle = COLORS[p.c] || skin[p.c] || '#f0f';
+      ctx.fillRect(p.x, p.y, 1, 1);
+    }
+  }
+
+  const SAY = {
+    assoiffee: ['J’ai la gorge sèche…', 'Un petit verre ?', 'Gloup a soif !'],
+    tranquille: ['Ça glougloute doucement.', 'On continue ?', 'Pas mal, pas mal.'],
+    contente: ['Je me sens pétillante !', 'Encore un peu !', 'Ça clapote bien.'],
+    radieuse: ['Objectif atteint, champion·ne !', 'Je suis pleine à ras bord !', 'GLOUP GLOUP HOURRA !']
+  };
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+
+  let frame = 0, lastMood = '';
+  function render() {
+    GP.rollover(s);
+    const lv = GP.level(s), md = GP.mood(lv), ml = GP.todayMl(s);
+    paint($('pet'), lv, md, frame, skinOf(s.skin));
+    if (md !== lastMood) { $('say').textContent = pick(SAY[md]); lastMood = md; }
+    $('ml').textContent = ml;
+    $('goalTxt').textContent = s.goal;
+    $('fill').style.width = Math.round(lv * 100) + '%';
+    $('streak').textContent = '🔥 ' + GP.streak(s);
+    $('undo').disabled = s.today.length === 0;
+    $('remindTxt').textContent = s.reminder ? 'Rappel toutes les ' + fmtMin(s.reminder) + ' (app ouverte).' : '';
+  }
+  const fmtMin = m => m % 60 ? Math.floor(m / 60) + ' h ' + (m % 60) : (m / 60) + ' h';
+
+  setInterval(() => { frame++; paint($('pet'), GP.level(s), GP.mood(GP.level(s)), frame, skinOf(s.skin)); }, 450);
+  // changement de jour pendant que l'app est ouverte
+  setInterval(() => { const k = s.todayKey; GP.rollover(s); if (k !== s.todayKey) { save(); render(); } }, 60000);
+
+  function toast(t) {
+    const el = $('toast'); el.textContent = t; el.hidden = false;
+    clearTimeout(toast.t); toast.t = setTimeout(() => { el.hidden = true; }, 2600);
+  }
+
+  function addDrink(ml) {
+    const before = GP.level(s);
+    GP.drink(s, ml); save();
+    lastMood = ''; render();
+    if (navigator.vibrate) navigator.vibrate(30);
+    if (before < 1 && GP.level(s) >= 1) {
+      log('objectif', { valeur: s.goal });
+      toast('Objectif atteint ! 🎉');
+      maybeRate();
+    }
+    planReminder();
+  }
+
+  // Verres
+  for (const g of GP.GLASSES) {
+    const b = document.createElement('button');
+    b.className = 'btn sky'; b.textContent = g + ' ml';
+    b.onclick = () => addDrink(g);
+    $('glasses').appendChild(b);
+  }
+  $('undo').onclick = () => { GP.undo(s); save(); lastMood = ''; render(); };
+  $('custom').onclick = () => open('m-custom');
+  $('customGo').onclick = () => {
+    const v = Math.round(Number($('customMl').value));
+    if (v >= 10 && v <= 2000) { close('m-custom'); addDrink(v); } else toast('Entre 10 et 2000 ml');
+  };
+  $('pet').onclick = () => { $('say').textContent = pick(SAY[GP.mood(GP.level(s))]); };
+
+  // Onglets
+  document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+    document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
+    for (const t of ['home', 'stats', 'set']) $('s-' + t).hidden = t !== b.dataset.tab;
+    if (b.dataset.tab === 'stats') renderStats();
+    window.scrollTo(0, 0);
+  });
+
+  // Suivi
+  const JOURS = ['di', 'lu', 'ma', 'me', 'je', 've', 'sa'];
+  function renderStats() {
+    const w = GP.week(s), max = Math.max(...w.map(d => Math.max(d.ml, d.goal)), 1);
+    $('week').innerHTML = '';
+    w.forEach((d, i) => {
+      const col = document.createElement('div');
+      const bar = document.createElement('b');
+      bar.style.height = Math.round(d.ml / max * 80) + 'px';
+      if (d.ml >= d.goal) bar.className = 'ok';
+      const [y, m, dd] = d.k.split('-').map(Number);
+      const lab = document.createElement('span');
+      lab.textContent = JOURS[new Date(y, m - 1, dd).getDay()];
+      if (i === 6) lab.className = 'today';
+      col.title = d.k + ' : ' + d.ml + ' ml';
+      col.append(bar, lab);
+      $('week').appendChild(col);
+    });
+    const ok = w.filter(d => d.ml >= d.goal).length;
+    const moy = Math.round(w.reduce((a, d) => a + d.ml, 0) / 7);
+    $('statTxt').textContent = ok + ' jour(s) sur 7 à l’objectif · moyenne ' + moy + ' ml par jour · série : ' + GP.streak(s) + ' jour(s).';
+    $('skins').innerHTML = '';
+    for (const k of GP.SKINS) {
+      const d = document.createElement('button');
+      d.className = 'skin' + (s.skin === k.id ? ' on' : '');
+      d.setAttribute('aria-label', k.nom + (k.libre ? '' : ' (verrouillée)'));
+      const cv = document.createElement('canvas'); cv.width = cv.height = 24; cv.className = 'px';
+      paint(cv, 0.55, 'contente', 0, k);
+      d.append(cv, document.createTextNode(k.nom));
+      if (!k.libre) { const l = document.createElement('span'); l.className = 'lock'; l.textContent = '🔒'; d.appendChild(l); }
+      d.onclick = () => {
+        if (k.libre) { s.skin = k.id; save(); renderStats(); render(); }
+        else openPaywall('bestiole-' + k.id);
+      };
+      $('skins').appendChild(d);
+    }
+  }
+
+  // Offre « à vie » en mode mesure : rien n'est vendu.
+  let payFrom = '';
+  function openPaywall(from) {
+    payFrom = from;
+    $('price').textContent = s.price;
+    log('paywall', { depuis: from, action: 'ouvert', prix: s.price });
+    open('m-pay');
+  }
+  $('buy').onclick = () => openPaywall('suivi');
+  $('payGo').onclick = () => { log('paywall', { depuis: payFrom, action: 'achat_clic', prix: s.price }); close('m-pay'); open('m-soon'); };
+  $('payNo').onclick = () => { log('paywall', { depuis: payFrom, action: 'ferme', prix: s.price }); close('m-pay'); };
+
+  // Modales
+  function open(id) { $(id).hidden = false; const f = $(id).querySelector('button,input'); if (f) f.focus(); }
+  function close(id) { $(id).hidden = true; }
+  document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => { b.closest('.modal').hidden = true; });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.modal').forEach(m => { m.hidden = true; }); });
+
+  // Note fun : proposée au plus une fois par jour, jamais bloquante.
+  function maybeRate() {
+    if (s.rated === GP.dayKey()) return;
+    setTimeout(() => openRate(), 1400);
+  }
+  function openRate() {
+    $('stars').innerHTML = '';
+    for (let i = 1; i <= 5; i++) {
+      const b = document.createElement('button');
+      b.textContent = '💧'; b.setAttribute('aria-label', i + ' sur 5'); b.style.opacity = .35 + i * .13;
+      b.onclick = () => { log('note_fun', { valeur: i }); s.rated = GP.dayKey(); save(); close('m-rate'); toast('Merci pour ta note !'); };
+      $('stars').appendChild(b);
+    }
+    open('m-rate');
+  }
+  $('rate').onclick = openRate;
+
+  // Porte mystère
+  document.querySelectorAll('[data-door]').forEach(b => b.onclick = () => {
+    s.door = b.dataset.door; log('porte_mystere', { idee: 'widget-ecran-accueil', vote: s.door });
+    toast('Vote noté, merci !');
+  });
+
+  // Envoyer mes données (partage natif, sinon copie)
+  $('send').onclick = async () => {
+    const ex = GP.feedbackExport(s, PLATEFORME);
+    const txt = GP.feedbackSummary(ex) + '\n\n' + JSON.stringify(ex);
+    try {
+      if (navigator.share) { await navigator.share({ title: 'Gourde pixel · Labo', text: txt }); log('envoi', {}); return; }
+    } catch (e) { if (e && e.name === 'AbortError') return; }
+    $('sendTxt').value = txt; open('m-send');
+  };
+  $('copy').onclick = async () => {
+    try { await navigator.clipboard.writeText($('sendTxt').value); toast('Copié !'); log('envoi', {}); }
+    catch (e) { $('sendTxt').select(); toast('Sélectionné : copie-le à la main'); }
+  };
+
+  $('reset').onclick = () => {
+    if (!confirmReset()) return;
+    const price = s.price; s = GP.freshState(); s.price = price; save(); lastMood = ''; render(); renderStats(); syncSettings();
+    toast('Tout est remis à zéro.');
+  };
+  // double appui au lieu d'une boîte confirm() bloquante
+  let armed = 0;
+  function confirmReset() {
+    if (Date.now() - armed < 4000) { armed = 0; return true; }
+    armed = Date.now(); toast('Appuie encore une fois pour tout effacer'); return false;
+  }
+
+  // Réglages
+  function syncSettings() {
+    $('goal').value = s.goal; $('goalVal').textContent = s.goal; $('remind').value = String(s.reminder);
+  }
+  $('goal').oninput = () => { $('goalVal').textContent = GP.clampGoal($('goal').value); };
+  $('goal').onchange = () => { GP.setGoal(s, $('goal').value); save(); render(); log('reglage', { objectif_ml: s.goal }); };
+  $('remind').onchange = async () => {
+    s.reminder = Number($('remind').value); save();
+    if (s.reminder && 'Notification' in window && Notification.permission === 'default') {
+      try { await Notification.requestPermission(); } catch (e) { /* ignoré */ }
+    }
+    log('reglage', { rappels_min: s.reminder });
+    planReminder(); render();
+  };
+
+  // Rappels : minuterie locale tant que la page vit (pas de serveur, pas de push).
+  let rt = 0;
+  function planReminder() {
+    clearTimeout(rt);
+    if (!s.reminder || GP.level(s) >= 1) return;
+    rt = setTimeout(remind, s.reminder * 60000);
+  }
+  async function remind() {
+    const h = new Date().getHours();
+    if (h >= 8 && h < 22 && GP.level(s) < 1) {
+      const body = 'Gloup a soif : ' + GP.todayMl(s) + ' / ' + s.goal + ' ml aujourd’hui.';
+      try {
+        if ('Notification' in window && Notification.permission === 'granted' && navigator.serviceWorker) {
+          const reg = await navigator.serviceWorker.ready;
+          await reg.showNotification('Un petit verre ?', { body, icon: 'icon-192.png', badge: 'icon-192.png', tag: 'gp-rappel' });
+        } else toast(body);
+      } catch (e) { toast(body); }
+    }
+    planReminder();
+  }
+
+  if (IS_ANDROID_APP) $('kofi').hidden = true; // règle paiements Google Play
+  $('ver').textContent = 'v' + GP.VERSION;
+  syncSettings(); render(); planReminder();
+  if (!s.log.some(e => e.type === 'ouverture' && e.t === GP.dayKey())) log('ouverture', {});
+
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+})();

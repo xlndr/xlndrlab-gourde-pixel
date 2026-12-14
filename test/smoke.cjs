@@ -1,0 +1,32 @@
+// Test navigateur local : parcours complet sans erreur console. Usage : node test/smoke.cjs (serveur sur :8080)
+const { chromium } = require('playwright');
+(async () => {
+  const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 390, height: 844 } });
+  const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
+  await p.goto('http://localhost:8080/'); await p.waitForTimeout(800);
+  await p.screenshot({ path: process.env.SHOT_DIR ? process.env.SHOT_DIR + '/1-vide.png' : '/tmp/gp-1.png' });
+  for (const t of ['500 ml', '500 ml', '250 ml']) await p.click(`#glasses >> text=${t}`);
+  const ml = await p.textContent('#ml'); if (ml !== '1250') throw new Error('ml=' + ml);
+  await p.screenshot({ path: (process.env.SHOT_DIR || '/tmp') + '/2-plein.png' });
+  await p.click('#glasses >> text=330 ml'); await p.waitForTimeout(1700);
+  if (await p.isHidden('#m-rate')) throw new Error('note fun non proposée');
+  await p.click('#stars button:nth-child(5)');
+  await p.click('#undo'); if (await p.textContent('#ml') !== '1250') throw new Error('annuler');
+  await p.click('nav >> text=SUIVI'); await p.waitForTimeout(200);
+  await p.screenshot({ path: (process.env.SHOT_DIR || '/tmp') + '/3-suivi.png' });
+  await p.click('.skin:nth-child(2)'); await p.click('#payGo'); await p.click('#m-soon [data-close]');
+  await p.click('nav >> text=RÉGLAGES'); await p.click('[data-door=oui]');
+  await p.screenshot({ path: (process.env.SHOT_DIR || '/tmp') + '/4-reglages.png', fullPage: true });
+  await p.reload(); await p.waitForTimeout(500);
+  if (await p.textContent('#ml') !== '1250') throw new Error('sauvegarde locale');
+  const st = await p.evaluate(() => JSON.parse(localStorage.getItem('gp_v1')));
+  const types = st.log.map(e => e.type);
+  for (const t of ['paywall', 'note_fun', 'porte_mystere', 'objectif']) if (!types.includes(t)) throw new Error('journal sans ' + t);
+  if (JSON.stringify(st).match(/T\d\d:\d\d/)) throw new Error('heure dans les données');
+  // hors ligne
+  await p.context().setOffline(true); await p.reload(); await p.waitForTimeout(400);
+  if (await p.textContent('#ml') !== '1250') throw new Error('hors ligne');
+  await b.close();
+  if (errs.length) { console.error(errs.join('\n')); process.exit(1); }
+  console.log('Parcours OK (boire, note, annuler, suivi, offre, porte mystère, sauvegarde, hors ligne)');
+})().catch(e => { console.error(e); process.exit(1); });

@@ -1,0 +1,277 @@
+/* Gourde pixel : logique pure (sans DOM), testée par `npm test`.
+   Navigateur : window.GP ; Node : require('./www/logic.js'). */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.GP = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  const APP = 'gourde-pixel';
+  const VERSION = '0.1.0';
+  const STORE_KEY = 'gp_v1';
+  const LOG_MAX = 200;
+  const GOAL_MIN = 500, GOAL_MAX = 5000, GOAL_DEFAULT = 1500;
+  const GLASSES = [150, 250, 330, 500];
+  const PRICES = ['1,99 €', '2,99 €', '3,99 €'];
+  const INTERVALS = [0, 60, 90, 120]; // minutes, 0 = rappels coupés
+
+  /** Date locale au format AAAA-MM-JJ (jamais d'heure dans les données). */
+  function dayKey(d) {
+    d = d || new Date();
+    const p = n => String(n).padStart(2, '0');
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  }
+
+  function addDays(key, n) {
+    const [y, m, d] = key.split('-').map(Number);
+    return dayKey(new Date(y, m - 1, d + n));
+  }
+
+  function clampGoal(ml) {
+    ml = Math.round(Number(ml) / 50) * 50;
+    if (!Number.isFinite(ml)) return GOAL_DEFAULT;
+    return Math.min(GOAL_MAX, Math.max(GOAL_MIN, ml));
+  }
+
+  function randomPrice(rnd) {
+    rnd = rnd || Math.random;
+    return PRICES[Math.floor(rnd() * PRICES.length) % PRICES.length];
+  }
+
+  function freshState(rnd) {
+    return {
+      v: 1,
+      goal: GOAL_DEFAULT,
+      days: {},          // { 'AAAA-MM-JJ': { ml, goal } }
+      today: [],         // verres du jour (ml), pour annuler
+      todayKey: dayKey(),
+      skin: 'goutte',
+      reminder: 0,
+      price: randomPrice(rnd), // prix testé, tiré une fois par appareil (mode mesure)
+      log: [],
+      rated: '',         // jour de la dernière note fun
+      door: ''           // vote porte mystère ('oui' | 'non' | '')
+    };
+  }
+
+  /** Lit un état sauvegardé et répare tout champ manquant ou faux. */
+  function loadState(raw, rnd) {
+    const s = freshState(rnd);
+    let o = null;
+    try { o = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch (e) { o = null; }
+    if (!o || typeof o !== 'object') return s;
+    if (o.goal != null) s.goal = clampGoal(o.goal);
+    if (o.days && typeof o.days === 'object') {
+      for (const k of Object.keys(o.days)) {
+        const v = o.days[k];
+        if (/^\d{4}-\d{2}-\d{2}$/.test(k) && v && Number.isFinite(v.ml) && v.ml >= 0)
+          s.days[k] = { ml: Math.min(v.ml, 20000), goal: clampGoal(v.goal || s.goal) };
+      }
+    }
+    if (Array.isArray(o.today)) s.today = o.today.filter(n => Number.isFinite(n) && n > 0 && n <= 2000);
+    if (typeof o.todayKey === 'string') s.todayKey = o.todayKey;
+    if (SKINS.some(k => k.id === o.skin)) s.skin = o.skin;
+    if (INTERVALS.includes(o.reminder)) s.reminder = o.reminder;
+    if (PRICES.includes(o.price)) s.price = o.price;
+    if (Array.isArray(o.log)) s.log = o.log.filter(e => e && typeof e.type === 'string').slice(-LOG_MAX);
+    if (typeof o.rated === 'string') s.rated = o.rated;
+    if (o.door === 'oui' || o.door === 'non') s.door = o.door;
+    return s;
+  }
+
+  /** Passage à un nouveau jour : on archive les verres et on repart de zéro. */
+  function rollover(s, now) {
+    const k = dayKey(now);
+    if (s.todayKey !== k) {
+      s.today = [];
+      s.todayKey = k;
+    }
+    return s;
+  }
+
+  function todayMl(s) {
+    return s.today.reduce((a, b) => a + b, 0);
+  }
+
+  function syncToday(s) {
+    s.days[s.todayKey] = { ml: todayMl(s), goal: s.goal };
+    if (s.days[s.todayKey].ml === 0) delete s.days[s.todayKey];
+  }
+
+  function drink(s, ml, now) {
+    rollover(s, now);
+    ml = Math.round(Number(ml));
+    if (!(ml > 0 && ml <= 2000)) return s;
+    s.today.push(ml);
+    syncToday(s);
+    return s;
+  }
+
+  function undo(s, now) {
+    rollover(s, now);
+    s.today.pop();
+    syncToday(s);
+    return s;
+  }
+
+  function setGoal(s, ml) {
+    s.goal = clampGoal(ml);
+    if (s.days[s.todayKey]) s.days[s.todayKey].goal = s.goal;
+    return s;
+  }
+
+  /** Niveau de remplissage 0..1 (plafonné à 1). */
+  function level(s) {
+    return Math.min(1, todayMl(s) / s.goal);
+  }
+
+  /** Humeur de la bestiole selon le niveau. */
+  function mood(lv) {
+    if (lv >= 1) return 'radieuse';
+    if (lv >= 0.6) return 'contente';
+    if (lv >= 0.25) return 'tranquille';
+    return 'assoiffee';
+  }
+
+  function reached(s, k) {
+    const d = s.days[k];
+    return !!d && d.ml >= d.goal;
+  }
+
+  /** Série de jours d'objectif atteint, en comptant aujourd'hui s'il est atteint, sinon jusqu'à hier. */
+  function streak(s, now) {
+    let k = dayKey(now);
+    if (!reached(s, k)) k = addDays(k, -1);
+    let n = 0;
+    while (reached(s, k) && n < 3650) { n++; k = addDays(k, -1); }
+    return n;
+  }
+
+  /** Les 7 derniers jours (le plus ancien d'abord). */
+  function week(s, now) {
+    const t = dayKey(now), out = [];
+    for (let i = 6; i >= 0; i--) {
+      const k = addDays(t, -i), d = s.days[k];
+      out.push({ k, ml: d ? d.ml : 0, goal: d ? d.goal : s.goal });
+    }
+    return out;
+  }
+
+  /** Journal local anonyme, plafonné, daté au jour près. */
+  function logEvent(s, type, data, now) {
+    s.log.push(Object.assign({ t: dayKey(now), type }, data || {}));
+    if (s.log.length > LOG_MAX) s.log.splice(0, s.log.length - LOG_MAX);
+    return s;
+  }
+
+  /** Export au format commun xlndr-feedback/v1. Aucun identifiant durable. */
+  function feedbackExport(s, plateforme, now, rnd) {
+    rnd = rnd || Math.random;
+    const lot = Math.floor(rnd() * 0xffffff).toString(16).padStart(6, '0');
+    const jours = Object.keys(s.days);
+    return {
+      schema: 'xlndr-feedback/v1',
+      app: APP, version: VERSION, plateforme: plateforme || 'web',
+      lot, envoye_le: dayKey(now),
+      resume: {
+        jours_suivis: jours.length,
+        jours_objectif_atteint: jours.filter(k => reached(s, k)).length,
+        objectif_ml: s.goal,
+        rappels_min: s.reminder,
+        prix_teste: s.price
+      },
+      evenements: s.log.slice()
+    };
+  }
+
+  function feedbackSummary(ex) {
+    const c = t => ex.evenements.filter(e => e.type === t).length;
+    return 'Gourde pixel ' + ex.version + ' · ' + ex.resume.jours_suivis + ' jour(s) suivi(s), ' +
+      ex.resume.jours_objectif_atteint + ' objectif(s) atteint(s)\n' +
+      'Labo : ' + c('note_fun') + ' note(s), ' + c('porte_mystere') + ' vote(s), ' + c('paywall') + ' clic(s) offre\n' +
+      'Aucun nom, aucune heure, aucun identifiant. Merci !';
+  }
+
+  /** Bestioles : la première est gratuite, les autres sont l'offre « à vie » (mode mesure). */
+  const SKINS = [
+    { id: 'goutte', nom: 'Gloup', libre: true, corps: '#bfe9ff', ombre: '#7cc4ec', eau: '#3d8bff', eau2: '#79b8ff' },
+    { id: 'menthe', nom: 'Menthol', libre: false, corps: '#c9f5d9', ombre: '#83d6a3', eau: '#1fae8a', eau2: '#5fd8b5' },
+    { id: 'peche', nom: 'Pêchou', libre: false, corps: '#ffd9c2', ombre: '#f2a582', eau: '#ff7d6b', eau2: '#ffab9b' },
+    { id: 'nuit', nom: 'Minuit', libre: false, corps: '#cfc6ff', ombre: '#9a8cf0', eau: '#5a3df0', eau2: '#8f7bff' },
+    { id: 'citron', nom: 'Zesty', libre: false, corps: '#fff3a8', ombre: '#ecd25b', eau: '#f0a500', eau2: '#ffc94a' }
+  ];
+
+  /**
+   * Bestiole sur une grille 24×24, construite par formes (pas de sprite copié).
+   * Rend une liste de pixels { x, y, c } où c est un nom de teinte.
+   */
+  function sprite(lv, md, frame) {
+    const W = 24, H = 24, px = [];
+    const cx = 11.5, cy = 14, rx = 9.6, ry = 8.4;
+    const inBody = (x, y) => {
+      const dx = (x - cx) / rx, dy = (y - cy) / ry;
+      if (dx * dx + dy * dy <= 1) return true;
+      // petites oreilles en goutte
+      if ((x === 6 || x === 7) && y === 5) return true;
+      if ((x === 16 || x === 17) && y === 5) return true;
+      if ((x === 7 && y === 4) || (x === 16 && y === 4)) return true;
+      // pieds
+      if (y === 23 && (x === 6 || x === 7 || x === 16 || x === 17)) return true;
+      return false;
+    };
+    const grid = [];
+    for (let y = 0; y < H; y++) { grid.push([]); for (let x = 0; x < W; x++) grid[y].push(inBody(x, y)); }
+    const top = 6, bottom = 22;
+    const wl = Math.round(bottom - lv * (bottom - top + 1)); // ligne d'eau
+    const wave = frame % 2;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      if (grid[y][x]) {
+        let c = 'corps';
+        const edge = !grid[y][x + 1] || !grid[y + 1] || !grid[y + 1][x];
+        if (edge) c = 'ombre';
+        if (lv > 0 && y > wl) c = 'eau';
+        else if (lv > 0 && y === wl && (x + wave) % 3 !== 0 && y <= bottom) c = 'eau2';
+        px.push({ x, y, c });
+      } else {
+        const n = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => grid[y + dy] && grid[y + dy][x + dx]);
+        if (n) px.push({ x, y, c: 'contour' });
+      }
+    }
+    // reflet
+    px.push({ x: 6, y: 9, c: 'reflet' }, { x: 7, y: 8, c: 'reflet' }, { x: 5, y: 10, c: 'reflet' });
+    // yeux
+    const blink = frame % 12 === 11;
+    const eyes = [[8, 12], [15, 12]];
+    for (const [ex, ey] of eyes) {
+      if (md === 'radieuse' || blink) {
+        px.push({ x: ex - 1, y: ey + 1, c: 'contour' }, { x: ex, y: ey, c: 'contour' }, { x: ex + 1, y: ey + 1, c: 'contour' });
+      } else if (md === 'assoiffee') {
+        px.push({ x: ex - 1, y: ey + 1, c: 'contour' }, { x: ex, y: ey + 1, c: 'contour' }, { x: ex + 1, y: ey + 1, c: 'contour' });
+      } else {
+        px.push({ x: ex, y: ey, c: 'contour' }, { x: ex + 1, y: ey, c: 'contour' }, { x: ex, y: ey + 1, c: 'contour' }, { x: ex + 1, y: ey + 1, c: 'contour' }, { x: ex, y: ey, c: 'reflet' });
+      }
+    }
+    // joues
+    if (md !== 'assoiffee') px.push({ x: 6, y: 15, c: 'joue' }, { x: 7, y: 15, c: 'joue' }, { x: 17, y: 15, c: 'joue' }, { x: 18, y: 15, c: 'joue' });
+    // bouche
+    if (md === 'radieuse') {
+      for (let x = 10; x <= 13; x++) px.push({ x, y: 16, c: 'contour' });
+      px.push({ x: 11, y: 17, c: 'langue' }, { x: 12, y: 17, c: 'langue' });
+    } else if (md === 'contente') {
+      px.push({ x: 10, y: 15, c: 'contour' }, { x: 11, y: 16, c: 'contour' }, { x: 12, y: 16, c: 'contour' }, { x: 13, y: 15, c: 'contour' });
+    } else if (md === 'tranquille') {
+      px.push({ x: 11, y: 16, c: 'contour' }, { x: 12, y: 16, c: 'contour' });
+    } else {
+      px.push({ x: 11, y: 17, c: 'contour' }, { x: 12, y: 16, c: 'contour' }, { x: 13, y: 17, c: 'contour' });
+      // goutte de sueur
+      px.push({ x: 19, y: 7, c: 'eau2' }, { x: 19, y: 8, c: 'eau' }, { x: 20, y: 8, c: 'eau' });
+    }
+    return px;
+  }
+
+  return {
+    APP, VERSION, STORE_KEY, LOG_MAX, GOAL_MIN, GOAL_MAX, GOAL_DEFAULT, GLASSES, PRICES, INTERVALS, SKINS,
+    dayKey, addDays, clampGoal, freshState, loadState, rollover, todayMl, drink, undo, setGoal,
+    level, mood, streak, week, logEvent, feedbackExport, feedbackSummary, sprite
+  };
+});
