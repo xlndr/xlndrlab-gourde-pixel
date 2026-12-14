@@ -62,7 +62,7 @@
     const before = GP.level(s);
     GP.drink(s, ml); save();
     lastMood = ''; render();
-    if (navigator.vibrate) navigator.vibrate(30);
+    if (navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate(30);
     if (GP.todayMl(s) > 5000 && GP.todayMl(s) - ml <= 5000) toast('Plus de 5 litres aujourd’hui : vérifie que ce n’est pas une erreur (Annuler).');
     if (before < 1 && GP.level(s) >= 1) {
       if (!s.log.some(e => e.type === 'objectif' && e.t === GP.dayKey())) log('objectif', { valeur: s.goal });
@@ -288,6 +288,15 @@
   if (IS_ANDROID_APP) $('kofi').hidden = true; // règle paiements Google Play
   $('ver').textContent = 'v' + GP.VERSION;
   syncSettings(); render(); planReminder();
+
+  // Raccourcis d'icône (appui long sur l'icône, Android) : un geste, rien ne quitte le téléphone.
+  const sc = GP.shortcutAction(location.search, s);
+  if (sc) {
+    history.replaceState(null, '', location.pathname); // un rechargement ne rajoute pas de verre
+    log('raccourci', { action: sc.type });
+    if (sc.type === 'verre') { addDrink(sc.ml); toast('+1 verre de ' + sc.ml + ' ml, depuis le raccourci'); }
+    else if (sc.type === 'journee') { const b = document.querySelector('nav [data-tab=stats]'); if (b) b.click(); }
+  }
   if (!s.log.some(e => e.type === 'ouverture' && e.t === GP.dayKey())) log('ouverture', {});
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
