@@ -174,9 +174,10 @@
     const m = [...document.querySelectorAll('.modal:not([hidden])')].pop(); if (!m || e.key !== 'Tab') return;
     const f = focusables(m); if (!f.length) return;
     const first = f[0], last = f[f.length - 1];
-    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    if (!f.includes(document.activeElement)) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+    else if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
     else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
-    else if (!m.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+
   });
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
@@ -203,7 +204,10 @@
   // Porte mystère
   document.querySelectorAll('[data-door]').forEach(b => b.onclick = () => {
     if (s.door === b.dataset.door) { toast('Ton vote est déjà noté.'); return; }
-    s.door = b.dataset.door; log('porte_mystere', { idee: 'widget-ecran-accueil', vote: s.door });
+    s.door = b.dataset.door;
+    // un seul vote par appareil : changer d'avis remplace le vote précédent
+    s.log = s.log.filter(e => e.type !== 'porte_mystere');
+    log('porte_mystere', { idee: 'widget-ecran-accueil', vote: s.door });
     save(); syncSettings(); toast('Vote noté, merci !');
   });
 
