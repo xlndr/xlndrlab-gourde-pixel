@@ -1,6 +1,8 @@
 /* Gourde pixel : interface. Toute la logique testable est dans logic.js (window.GP). */
 (function () {
   'use strict';
+  // Compte xlndr lab : premium donné par l'admin. Règle I-044 : un skin sorti après la version figée n'est pas inclus.
+  const PREM = k => !!(window.XlndrCompte && XlndrCompte.aAcces((k && k.depuis) || '0.1.0'));
   const GP = window.GP;
   const $ = id => document.getElementById(id);
   const IS_ANDROID_APP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
@@ -32,7 +34,7 @@
     if (window.XS) XS.ambiance(k.saison && XS.ouverte(k.saison) ? k.saison : null, SAISON_OPTS);
   }
   function saison() {
-    const r = GP.appliquerSaison(s);
+    const r = GP.appliquerSaison(s, undefined, PREM);
     if (r) { save(); log('skin_saison', { skin: s.skin, auto: r }); }
     appliquerAmbiance();
     return r;
@@ -139,13 +141,14 @@
     for (const k of GP.skinsVisibles()) {
       const d = document.createElement('button');
       d.className = 'skin' + (s.skin === k.id ? ' on' : '');
-      d.setAttribute('aria-label', k.nom + (k.libre ? '' : ' (verrouillée)'));
+      const ouvert = k.libre || PREM(k);
+      d.setAttribute('aria-label', k.nom + (ouvert ? '' : ' (verrouillée)'));
       const cv = document.createElement('canvas'); cv.width = cv.height = 24; cv.className = 'px';
       paint(cv, 0.55, 'contente', 0, k);
       d.append(cv, document.createTextNode(k.nom));
-      if (!k.libre) { const l = document.createElement('span'); l.className = 'lock'; l.textContent = '🔒'; d.appendChild(l); }
+      if (!ouvert) { const l = document.createElement('span'); l.className = 'lock'; l.textContent = '🔒'; d.appendChild(l); }
       d.onclick = () => {
-        if (GP.choisirSkin(s, k.id)) { save(); if (k.saison) log('skin_saison', { skin: k.id, auto: '' }); appliquerAmbiance(); renderStats(); render(); }
+        if (GP.choisirSkin(s, k.id, undefined, PREM)) { save(); if (k.saison) log('skin_saison', { skin: k.id, auto: '' }); appliquerAmbiance(); renderStats(); render(); }
         else openPaywall('bestiole-' + k.id);
       };
       $('skins').appendChild(d);
@@ -155,6 +158,7 @@
   // Offre « à vie » en mode mesure : rien n'est vendu.
   let payFrom = '';
   function openPaywall(from) {
+    if (PREM({})) { XlndrCompte.ouvrir(); return; } // déjà premium : pas de fausse porte
     payFrom = from;
     $('price').textContent = s.price;
     log('paywall', { depuis: from, action: 'ouvert', prix: s.price });
@@ -302,6 +306,16 @@
 
   if (IS_ANDROID_APP) $('kofi').hidden = true; // règle paiements Google Play
   $('ver').textContent = 'v' + GP.VERSION;
+  // Compte xlndr lab (facultatif)
+  function updCompte() {
+    const e = window.XlndrCompte ? XlndrCompte.etat() : null;
+    $('compteTxt').textContent = !e ? 'Compte indisponible.' : !e.connecte ? 'Facultatif : garde ton premium, tes thèmes et tes médailles dans toutes les apps xlndr lab.' : (e.premium ? '★ Premium · ' : 'Connecté·e · ') + e.email;
+    $('compte').textContent = e && e.connecte ? 'MON COMPTE' : 'ME CONNECTER';
+    $('buy').hidden = PREM({});
+    if (!$('s-stats').hidden || !$('s-set').hidden) renderStats();
+  }
+  $('compte').onclick = () => { if (window.XlndrCompte) XlndrCompte.ouvrir(); };
+  if (window.XlndrCompte) XlndrCompte.init({ app: 'gourde-pixel', nom: 'Gourde pixel', accent: '#bfe9ff', onChange: updCompte }); else updCompte();
   saison(); syncSettings(); render(); planReminder();
 
   // Raccourcis d'icône (appui long sur l'icône, Android) : un geste, rien ne quitte le téléphone.
