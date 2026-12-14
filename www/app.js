@@ -48,7 +48,7 @@
 
   setInterval(() => { frame++; paint($('pet'), GP.level(s), GP.mood(GP.level(s)), frame, skinOf(s.skin)); }, 450);
   // changement de jour pendant que l'app est ouverte
-  setInterval(() => { const k = s.todayKey; GP.rollover(s); if (k !== s.todayKey) { save(); render(); } }, 60000);
+  setInterval(() => { const k = s.todayKey; GP.rollover(s); if (k !== s.todayKey) { save(); render(); planReminder(); } }, 60000);
 
   function toast(t) {
     const el = $('toast'); el.textContent = t; el.hidden = false;
@@ -61,7 +61,7 @@
     lastMood = ''; render();
     if (navigator.vibrate) navigator.vibrate(30);
     if (before < 1 && GP.level(s) >= 1) {
-      log('objectif', { valeur: s.goal });
+      if (!s.log.some(e => e.type === 'objectif' && e.t === GP.dayKey())) log('objectif', { valeur: s.goal });
       toast('Objectif atteint ! 🎉');
       maybeRate();
     }
@@ -82,6 +82,7 @@
     if (v >= 10 && v <= 2000) { close('m-custom'); addDrink(v); } else toast('Entre 10 et 2000 ml');
   };
   $('pet').onclick = () => { $('say').textContent = pick(SAY[GP.mood(GP.level(s))]); };
+  $('pet').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('pet').onclick(); } };
 
   // Onglets
   document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
@@ -145,7 +146,11 @@
   function open(id) { $(id).hidden = false; const f = $(id).querySelector('button,input'); if (f) f.focus(); }
   function close(id) { $(id).hidden = true; }
   document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => { b.closest('.modal').hidden = true; });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.modal').forEach(m => { m.hidden = true; }); });
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    if (!$('m-pay').hidden) log('paywall', { depuis: payFrom, action: 'ferme', prix: s.price });
+    document.querySelectorAll('.modal').forEach(m => { m.hidden = true; });
+  });
 
   // Note fun : proposée au plus une fois par jour, jamais bloquante.
   function maybeRate() {
@@ -199,6 +204,7 @@
   // Réglages
   function syncSettings() {
     $('goal').value = s.goal; $('goalVal').textContent = s.goal; $('remind').value = String(s.reminder);
+    $('labo').checked = s.labo !== false;
   }
   $('goal').oninput = () => { $('goalVal').textContent = GP.clampGoal($('goal').value); };
   $('goal').onchange = () => { GP.setGoal(s, $('goal').value); save(); render(); log('reglage', { objectif_ml: s.goal }); };
@@ -209,6 +215,12 @@
     }
     log('reglage', { rappels_min: s.reminder });
     planReminder(); render();
+  };
+
+  $('labo').onchange = () => {
+    s.labo = $('labo').checked;
+    if (!s.labo) s.log = [];
+    save(); toast(s.labo ? 'Labo activé, merci !' : 'Labo coupé et vidé.');
   };
 
   // Rappels : minuterie locale tant que la page vit (pas de serveur, pas de push).

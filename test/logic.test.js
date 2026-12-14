@@ -110,3 +110,21 @@ test('sprite : grille 24×24, eau seulement si le niveau monte', () => {
   const b = GP.sprite(0.9, 'tranquille', 0).filter(p => p.c === 'eau').length;
   assert.ok(b > a);
 });
+
+test('horloge qui recule : le total du jour déjà rempli est gardé', () => {
+  const s = GP.freshState(fixed); s.todayKey = '2027-01-13';
+  GP.drink(s, 1000, D(2027, 1, 13));
+  GP.drink(s, 200, D(2027, 1, 14));
+  GP.drink(s, 300, D(2027, 1, 13));
+  assert.equal(s.days['2027-01-13'].ml, 1300);
+  assert.equal(s.days['2027-01-14'].ml, 200);
+  GP.undo(s, D(2027, 1, 13)); GP.undo(s, D(2027, 1, 13));
+  assert.equal(s.days['2027-01-13'].ml, 1000, 'annuler ne descend pas sous la base');
+});
+
+test('Labo coupé : rien n\'est journalisé', () => {
+  const s = GP.freshState(fixed); s.labo = false;
+  GP.logEvent(s, 'paywall', {}, D(2027, 1, 5));
+  assert.equal(s.log.length, 0);
+  assert.equal(GP.loadState(JSON.stringify({ labo: false }), fixed).labo, false);
+});

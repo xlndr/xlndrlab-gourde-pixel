@@ -1,5 +1,6 @@
 {
   "name": "Gourde pixel – ta bestiole qui boit avec toi",
+  "id": "./",
   "short_name": "Gourde pixel",
   "description": "Une bestiole pixel se remplit à chaque verre d'eau. Hors ligne, sans compte, sans pub.",
   "lang": "fr",

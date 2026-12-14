@@ -44,13 +44,15 @@
       goal: GOAL_DEFAULT,
       days: {},          // { 'AAAA-MM-JJ': { ml, goal } }
       today: [],         // verres du jour (ml), pour annuler
+      base: 0,           // ml déjà comptés ce jour avant la liste today (retour d'horloge)
       todayKey: dayKey(),
       skin: 'goutte',
       reminder: 0,
       price: randomPrice(rnd), // prix testé, tiré une fois par appareil (mode mesure)
       log: [],
       rated: '',         // jour de la dernière note fun
-      door: ''           // vote porte mystère ('oui' | 'non' | '')
+      door: '',          // vote porte mystère ('oui' | 'non' | '')
+      labo: true         // Labo actif (mesures locales) ; coupable dans les réglages
     };
   }
 
@@ -70,12 +72,14 @@
     }
     if (Array.isArray(o.today)) s.today = o.today.filter(n => Number.isFinite(n) && n > 0 && n <= 2000);
     if (typeof o.todayKey === 'string') s.todayKey = o.todayKey;
+    if (Number.isFinite(o.base) && o.base > 0 && o.base <= 20000) s.base = o.base;
     if (SKINS.some(k => k.id === o.skin)) s.skin = o.skin;
     if (INTERVALS.includes(o.reminder)) s.reminder = o.reminder;
     if (PRICES.includes(o.price)) s.price = o.price;
     if (Array.isArray(o.log)) s.log = o.log.filter(e => e && typeof e.type === 'string').slice(-LOG_MAX);
     if (typeof o.rated === 'string') s.rated = o.rated;
     if (o.door === 'oui' || o.door === 'non') s.door = o.door;
+    if (o.labo === false) s.labo = false;
     return s;
   }
 
@@ -85,12 +89,14 @@
     if (s.todayKey !== k) {
       s.today = [];
       s.todayKey = k;
+      // si on revient sur un jour déjà rempli (horloge reculée, fuseau), on garde son total
+      s.base = s.days[k] ? s.days[k].ml : 0;
     }
     return s;
   }
 
   function todayMl(s) {
-    return s.today.reduce((a, b) => a + b, 0);
+    return (s.base || 0) + s.today.reduce((a, b) => a + b, 0);
   }
 
   function syncToday(s) {
@@ -159,6 +165,7 @@
 
   /** Journal local anonyme, plafonné, daté au jour près. */
   function logEvent(s, type, data, now) {
+    if (s.labo === false) return s;
     s.log.push(Object.assign({ t: dayKey(now), type }, data || {}));
     if (s.log.length > LOG_MAX) s.log.splice(0, s.log.length - LOG_MAX);
     return s;
