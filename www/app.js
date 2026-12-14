@@ -40,7 +40,10 @@
     $('ml').textContent = ml;
     $('goalTxt').textContent = s.goal;
     $('fill').style.width = Math.round(lv * 100) + '%';
-    $('streak').textContent = '🔥 ' + GP.streak(s);
+    const st = GP.streak(s);
+    $('streak').textContent = '🔥 ' + st + ' j';
+    $('streak').setAttribute('aria-label', 'Série : ' + st + ' jour(s) d’affilée à l’objectif');
+    $('meterTxt').textContent = ml + ' ml bus sur ' + s.goal + ' ml (' + Math.round(lv * 100) + ' %)';
     $('undo').disabled = s.today.length === 0;
     $('remindTxt').textContent = s.reminder ? 'Rappel toutes les ' + fmtMin(s.reminder) + ' (app ouverte).' : '';
   }
@@ -60,6 +63,7 @@
     GP.drink(s, ml); save();
     lastMood = ''; render();
     if (navigator.vibrate) navigator.vibrate(30);
+    if (GP.todayMl(s) > 5000 && GP.todayMl(s) - ml <= 5000) toast('Plus de 5 litres aujourd’hui : vérifie que ce n’est pas une erreur (Annuler).');
     if (before < 1 && GP.level(s) >= 1) {
       if (!s.log.some(e => e.type === 'objectif' && e.t === GP.dayKey())) log('objectif', { valeur: s.goal });
       toast('Objectif atteint ! 🎉');
@@ -75,18 +79,19 @@
     b.onclick = () => addDrink(g);
     $('glasses').appendChild(b);
   }
-  $('undo').onclick = () => { GP.undo(s); save(); lastMood = ''; render(); };
+  $('undo').onclick = () => { const v = s.today[s.today.length - 1]; GP.undo(s); save(); lastMood = ''; render(); if (v) toast('Verre de ' + v + ' ml annulé'); };
   $('custom').onclick = () => open('m-custom');
-  $('customGo').onclick = () => {
-    const v = Math.round(Number($('customMl').value));
-    if (v >= 10 && v <= 2000) { close('m-custom'); addDrink(v); } else toast('Entre 10 et 2000 ml');
+  $('customForm').onsubmit = e => {
+    e.preventDefault();
+    const v = Number($('customMl').value);
+    if (Number.isInteger(v) && v >= 10 && v <= 2000) { close('m-custom'); addDrink(v); } else toast('Un nombre entier entre 10 et 2000 ml');
   };
   $('pet').onclick = () => { $('say').textContent = pick(SAY[GP.mood(GP.level(s))]); };
   $('pet').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('pet').onclick(); } };
 
   // Onglets
   document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
-    document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
+    document.querySelectorAll('nav button').forEach(x => { x.classList.toggle('on', x === b); if (x === b) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current'); });
     for (const t of ['home', 'stats', 'set']) $('s-' + t).hidden = t !== b.dataset.tab;
     if (b.dataset.tab === 'stats') renderStats();
     window.scrollTo(0, 0);
@@ -107,6 +112,8 @@
       lab.textContent = JOURS[new Date(y, m - 1, dd).getDay()];
       if (i === 6) lab.className = 'today';
       col.title = d.k + ' : ' + d.ml + ' ml';
+      col.setAttribute('role', 'img');
+      col.setAttribute('aria-label', lab.textContent + ' ' + dd + ' : ' + d.ml + ' ml' + (d.ml >= d.goal ? ', objectif atteint' : ''));
       col.append(bar, lab);
       $('week').appendChild(col);
     });
@@ -136,25 +143,49 @@
     payFrom = from;
     $('price').textContent = s.price;
     log('paywall', { depuis: from, action: 'ouvert', prix: s.price });
-    open('m-pay');
+    open('m-pay', '#payT');
   }
   $('buy').onclick = () => openPaywall('suivi');
   $('payGo').onclick = () => { log('paywall', { depuis: payFrom, action: 'achat_clic', prix: s.price }); close('m-pay'); open('m-soon'); };
   $('payNo').onclick = () => { log('paywall', { depuis: payFrom, action: 'ferme', prix: s.price }); close('m-pay'); };
 
   // Modales
-  function open(id) { $(id).hidden = false; const f = $(id).querySelector('button,input'); if (f) f.focus(); }
-  function close(id) { $(id).hidden = true; }
-  document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => { b.closest('.modal').hidden = true; });
+  let opener = null;
+  const focusables = m => [...m.querySelectorAll('button,input,textarea,select,a[href]')].filter(e => !e.disabled && e.offsetParent !== null);
+  function open(id, focusSel) {
+    if (!document.querySelector('.modal:not([hidden])')) opener = document.activeElement;
+    $(id).hidden = false;
+    const f = (focusSel && $(id).querySelector(focusSel)) || focusables($(id))[0];
+    if (f) f.focus();
+  }
+  function close(id) {
+    $(id).hidden = true;
+    if (!document.querySelector('.modal:not([hidden])') && opener && opener.focus) { opener.focus(); opener = null; }
+  }
+  function closeTop(how) {
+    const m = [...document.querySelectorAll('.modal:not([hidden])')].pop(); if (!m) return;
+    if (m.id === 'm-pay') log('paywall', { depuis: payFrom, action: 'ferme', prix: s.price });
+    if (m.id === 'm-rate') { s.rated = GP.dayKey(); save(); }
+    close(m.id);
+  }
+  document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => closeTop());
+  document.querySelectorAll('.modal').forEach(m => m.addEventListener('click', e => { if (e.target === m) closeTop(); }));
+  document.addEventListener('keydown', e => {
+    const m = [...document.querySelectorAll('.modal:not([hidden])')].pop(); if (!m || e.key !== 'Tab') return;
+    const f = focusables(m); if (!f.length) return;
+    const first = f[0], last = f[f.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    else if (!m.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+  });
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
-    if (!$('m-pay').hidden) log('paywall', { depuis: payFrom, action: 'ferme', prix: s.price });
-    document.querySelectorAll('.modal').forEach(m => { m.hidden = true; });
+    closeTop();
   });
 
   // Note fun : proposée au plus une fois par jour, jamais bloquante.
   function maybeRate() {
-    if (s.rated === GP.dayKey()) return;
+    if (s.rated === GP.dayKey() || s.labo === false) return;
     setTimeout(() => openRate(), 1400);
   }
   function openRate() {
@@ -162,7 +193,7 @@
     for (let i = 1; i <= 5; i++) {
       const b = document.createElement('button');
       b.textContent = '💧'; b.setAttribute('aria-label', i + ' sur 5'); b.style.opacity = .35 + i * .13;
-      b.onclick = () => { log('note_fun', { valeur: i }); s.rated = GP.dayKey(); save(); close('m-rate'); toast('Merci pour ta note !'); };
+      b.onclick = () => { log('note_fun', { valeur: i }); s.rated = GP.dayKey(); save(); close('m-rate'); toast(s.labo === false ? 'Labo coupé : rien n’est enregistré' : 'Merci pour ta note !'); };
       $('stars').appendChild(b);
     }
     open('m-rate');
@@ -171,8 +202,9 @@
 
   // Porte mystère
   document.querySelectorAll('[data-door]').forEach(b => b.onclick = () => {
+    if (s.door === b.dataset.door) { toast('Ton vote est déjà noté.'); return; }
     s.door = b.dataset.door; log('porte_mystere', { idee: 'widget-ecran-accueil', vote: s.door });
-    toast('Vote noté, merci !');
+    save(); syncSettings(); toast('Vote noté, merci !');
   });
 
   // Envoyer mes données (partage natif, sinon copie)
@@ -191,7 +223,7 @@
 
   $('reset').onclick = () => {
     if (!confirmReset()) return;
-    const price = s.price; s = GP.freshState(); s.price = price; save(); lastMood = ''; render(); renderStats(); syncSettings();
+    const price = s.price, labo = s.labo; s = GP.freshState(); s.price = price; s.labo = labo; save(); lastMood = ''; render(); renderStats(); syncSettings();
     toast('Tout est remis à zéro.');
   };
   // double appui au lieu d'une boîte confirm() bloquante
@@ -205,7 +237,12 @@
   function syncSettings() {
     $('goal').value = s.goal; $('goalVal').textContent = s.goal; $('remind').value = String(s.reminder);
     $('labo').checked = s.labo !== false;
+    for (const id of ['door', 'rate', 'send']) $(id).hidden = s.labo === false;
+    document.querySelectorAll('[data-door]').forEach(b => b.setAttribute('aria-pressed', String(s.door === b.dataset.door)));
   }
+  document.querySelectorAll('[data-goal]').forEach(b => b.onclick = () => {
+    GP.setGoal(s, s.goal + Number(b.dataset.goal)); save(); syncSettings(); render(); log('reglage', { objectif_ml: s.goal });
+  });
   $('goal').oninput = () => { $('goalVal').textContent = GP.clampGoal($('goal').value); };
   $('goal').onchange = () => { GP.setGoal(s, $('goal').value); save(); render(); log('reglage', { objectif_ml: s.goal }); };
   $('remind').onchange = async () => {
@@ -220,7 +257,7 @@
   $('labo').onchange = () => {
     s.labo = $('labo').checked;
     if (!s.labo) s.log = [];
-    save(); toast(s.labo ? 'Labo activé, merci !' : 'Labo coupé et vidé.');
+    save(); syncSettings(); toast(s.labo ? 'Labo activé, merci !' : 'Labo coupé et vidé.');
   };
 
   // Rappels : minuterie locale tant que la page vit (pas de serveur, pas de push).
