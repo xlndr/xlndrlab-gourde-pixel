@@ -23,6 +23,11 @@ h2{font-family:'Press Start 2P';font-size:11px;color:var(--sky);margin:18px 0 8p
 .streak{font-family:'Press Start 2P';font-size:10px;color:var(--yellow);background:#0007;border:2px solid #000;padding:6px 8px}
 .btn{font-family:'Press Start 2P',monospace;font-size:10px;line-height:1.4;padding:11px 10px;background:var(--yellow);color:var(--ink);border:3px solid #000;box-shadow:0 4px 0 #000;cursor:pointer;min-height:44px}
 .btn:active{transform:translateY(3px);box-shadow:0 1px 0 #000}
+.btn:disabled{opacity:.35;cursor:default;transform:none}
+.btn[aria-pressed=true]{outline:3px solid var(--yellow);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.goalrow{display:flex;gap:8px;align-items:center}.goalrow input{flex:1}
+.small a{display:inline-block;padding:12px 2px}
 .btn.sky{background:var(--sky)}.btn.pink{background:var(--pink);color:var(--ink)}.btn.mint{background:var(--mint)}.btn.ghost{background:transparent;color:var(--cream);border-color:var(--grey);box-shadow:none}
 .btn.sm{font-size:8px;padding:8px;min-height:44px}
 .box{background:var(--cream);color:var(--ink);border:3px solid #000;box-shadow:0 5px 0 #000;padding:12px}
@@ -64,15 +69,16 @@ section[hidden]{display:none}
 .toast[hidden]{display:none}
 .note{font-size:13px;color:var(--grey);text-align:center;margin-top:16px}
 textarea{width:100%;height:120px;font:12px monospace;border:3px solid #000}
+@media (orientation:landscape) and (max-height:500px){#s-home{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:4px 14px;align-items:center}#s-home[hidden]{display:none}#s-home .top{grid-column:1/-1}#pet{width:min(40vh,180px);height:min(40vh,180px);grid-row:2/5}.glasses{margin-top:4px}#app{max-width:760px;padding-bottom:70px}.bubble{margin:0}.row{margin-top:4px}}
 </style>
 </head>
 <body>
 <div id="app">
   <section id="s-home">
-    <div class="top"><h1>GOURDE<br>PIXEL</h1><span class="streak" id="streak" title="Jours d'affilée avec l'objectif atteint">🔥 0</span></div>
+    <div class="top"><h1>GOURDE<br>PIXEL</h1><span class="streak" id="streak" title="Série : jours d'affilée avec l'objectif atteint">🔥 0 j</span></div>
     <canvas id="pet" class="px" width="24" height="24" role="button" tabindex="0" aria-label="Ta bestiole : touche-la pour qu’elle parle"></canvas>
     <p class="bubble" id="say" aria-live="polite"></p>
-    <div class="meter"><span id="ml">0</span><div class="bar"><i id="fill"></i></div><span id="goalTxt">1500</span></div>
+    <p class="sr" id="meterTxt" aria-live="polite"></p><div class="meter" aria-hidden="true"><span id="ml">0</span><div class="bar"><i id="fill"></i></div><span id="goalTxt">1500</span></div>
     <div class="glasses" id="glasses"></div>
     <div class="row"><button class="btn ghost sm" id="undo">Annuler</button><button class="btn ghost sm" id="custom">+ Autre</button></div>
     <p class="note" id="remindTxt"></p>
@@ -91,7 +97,7 @@ textarea{width:100%;height:120px;font:12px monospace;border:3px solid #000}
   <section id="s-set" hidden>
     <h2>RÉGLAGES</h2>
     <label for="goal">Objectif du jour : <b id="goalVal">1500</b> ml</label>
-    <input type="range" id="goal" min="500" max="5000" step="50">
+    <div class="goalrow"><button class="btn sky sm" style="min-width:44px" data-goal="-100" aria-label="Moins 100 ml">−</button><input type="range" id="goal" min="500" max="5000" step="50"><button class="btn sky sm" style="min-width:44px" data-goal="100" aria-label="Plus 100 ml">+</button></div>
     <p class="small">Repère courant : environ 1 à 1,5 litre d’eau par jour pour un·e adulte, plus s’il fait chaud ou si tu bouges. Gourde pixel est un jeu, pas un conseil médical : demande à un·e soignant·e si tu as un doute.</p>
     <label for="remind">Rappels</label>
     <select id="remind">
@@ -104,7 +110,7 @@ textarea{width:100%;height:120px;font:12px monospace;border:3px solid #000}
 
     <h2>LE LABO</h2>
     <p class="small">Le Labo garde sur ton téléphone quelques chiffres anonymes (au jour près, sans heure ni nom). Rien ne part sans ton appui sur « Envoyer mes données ».</p>
-    <label style="display:flex;gap:10px;align-items:center;min-height:44px"><input type="checkbox" id="labo" style="width:24px;height:24px"> Labo actif (le couper efface ses chiffres)</label>
+    <label style="display:flex;gap:10px;align-items:center;min-height:44px"><input type="checkbox" id="labo" style="width:28px;height:28px"> Labo actif (le couper efface ses chiffres)</label>
     <div class="box" id="door">
       <b>Porte mystère :</b> tu voudrais un widget sur l'écran d'accueil qui montre ta bestiole ?
       <div class="row"><button class="btn mint sm" data-door="oui">Oui !</button><button class="btn sky sm" data-door="non">Bof</button></div>
@@ -119,15 +125,15 @@ textarea{width:100%;height:120px;font:12px monospace;border:3px solid #000}
 </div>
 
 <nav>
-  <button class="btn sm on" data-tab="home">BOIRE</button>
+  <button class="btn sm on" data-tab="home" aria-current="page">BOIRE</button>
   <button class="btn sm" data-tab="stats">SUIVI</button>
   <button class="btn sm" data-tab="set">RÉGLAGES</button>
 </nav>
 
 <div class="modal" id="m-pay" hidden role="dialog" aria-modal="true" aria-labelledby="payT">
   <div class="box">
-    <h3 id="payT">GOURDE À VIE</h3>
-    <p>Un seul paiement, pour toujours :</p>
+    <h3 id="payT" tabindex="-1">GOURDE À VIE <span style="font-size:9px;color:#c0306a">BIENTÔT</span></h3>
+    <p>Bientôt : un seul paiement, pour toujours. Pendant le test, rien n'est en vente.</p>
     <ul>
       <li>4 bestioles en plus (Menthol, Pêchou, Minuit, Zesty)</li>
       <li>Thèmes de couleur</li>
@@ -166,9 +172,9 @@ textarea{width:100%;height:120px;font:12px monospace;border:3px solid #000}
 <div class="modal" id="m-custom" hidden role="dialog" aria-modal="true" aria-labelledby="customT">
   <div class="box">
     <h3 id="customT">COMBIEN ?</h3>
-    <label for="customMl">Quantité en ml</label>
-    <input id="customMl" type="number" inputmode="numeric" min="10" max="2000" step="10" value="200" style="width:100%;font:inherit;padding:8px;border:3px solid #000">
-    <div class="row"><button class="btn mint" id="customGo">GLOUP !</button><button class="btn ghost sm" data-close style="color:var(--ink);border-color:var(--ink)">Annuler</button></div>
+    <form id="customForm"><label for="customMl">Quantité en ml</label>
+    <input id="customMl" type="number" inputmode="numeric" min="10" max="2000" step="1" value="200" style="width:100%;font:inherit;padding:8px;border:3px solid #000">
+    <div class="row"><button class="btn mint" id="customGo" type="submit">GLOUP !</button><button class="btn ghost sm" type="button" data-close style="color:var(--ink);border-color:var(--ink)">Annuler</button></div></form>
   </div>
 </div>
 
