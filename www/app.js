@@ -294,7 +294,7 @@
   if (sc) {
     history.replaceState(null, '', location.pathname); // un rechargement ne rajoute pas de verre
     log('raccourci', { action: sc.type });
-    if (sc.type === 'verre') { addDrink(sc.ml); toast('+1 verre de ' + sc.ml + ' ml, depuis le raccourci'); }
+    if (sc.type === 'verre') { toast('+1 verre de ' + sc.ml + ' ml, depuis le raccourci'); addDrink(sc.ml); } // le message d'objectif atteint passe par-dessus
     else if (sc.type === 'journee') { const b = document.querySelector('nav [data-tab=stats]'); if (b) b.click(); }
   }
   if (!s.log.some(e => e.type === 'ouverture' && e.t === GP.dayKey())) log('ouverture', {});
