@@ -10,6 +10,9 @@ Hébergement : type A du standard DevOps (GitHub Pages, puis Cloudflare Pages à
   parmi 1,99 / 2,99 / 3,99 € pour mesurer la sensibilité au prix. Rien n'est vendu.
 - Rappels : minuterie locale tant que l'app est ouverte (PWA). Rappels en tâche de fond = Capacitor Local Notifications (v0.2, Android).
 
+## Licence
+Code visible mais **tous droits réservés** (voir `LICENSE`). Les polices restent sous OFL 1.1. À la v1 payante, le dépôt repasse en privé et la publication part sur Cloudflare Pages (standard DevOps), sans changer l'adresse.
+
 ## Commandes
 - `npm test` : tests unitaires (Node ≥ 22, aucune dépendance).
 - `npx http-server www -p 8080 -s -c-1` puis `node test/smoke.cjs` : parcours navigateur complet (Playwright).
@@ -17,7 +20,7 @@ Hébergement : type A du standard DevOps (GitHub Pages, puis Cloudflare Pages à
 
 ## Process (comme Party Quest)
 - Une PR = une chose, CI verte, revue par un autre agent avant fusion.
-- **Release / mise en prod = accord du pilote**, une par une : pousser le tag `vX.Y.Z` déclenche la publication Pages (job `prod`).
+- **Release / mise en prod = accord du pilote**, une par une : le tag `vX.Y.Z` déclenche la publication Pages (job `prod`). Le proxy des agents refuse de pousser des tags : le pilote publie la release depuis `releases/new?tag=vX.Y.Z&target=main` (un clic).
 - Avant la 1re mise en prod : dépôt public (vérifier l'historique), Pages activé (source « GitHub Actions »), DNS `gourde-pixel` CNAME → `xlndr.github.io` chez OVH, domaine perso dans Settings > Pages.
 
 ## Décisions
