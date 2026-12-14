@@ -45,7 +45,7 @@ canvas.px{image-rendering:pixelated;image-rendering:crisp-edges;display:block}
 .week b{display:block;width:100%;background:var(--blue);border:2px solid #000;min-height:4px}
 .week b.ok{background:var(--mint)}
 .week .today{color:var(--yellow)}
-.skins{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.skins{display:grid;grid-template-columns:repeat(auto-fit,minmax(52px,1fr));gap:6px}
 .skin{font-family:inherit;background:#0b1430;border:3px solid #000;padding:4px;cursor:pointer;position:relative;text-align:center;font-size:12px;color:var(--cream)}
 .skin canvas{width:100%;aspect-ratio:1}
 .skin.on{border-color:var(--yellow)}
@@ -180,6 +180,7 @@ textarea{width:100%;height:120px;font:12px monospace;border:3px solid #000}
 
 <div class="toast" id="toast" role="status" hidden></div>
 
+<script src="saison.js"></script>
 <script src="logic.js"></script>
 <script src="app.js"></script>
 </body>

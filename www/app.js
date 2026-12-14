@@ -21,6 +21,21 @@
       ctx.fillStyle = COLORS[p.c] || skin[p.c] || '#f0f';
       ctx.fillRect(p.x, p.y, 1, 1);
     }
+    if (skin.bonnet && window.XS) XS.dessinerBonnet(ctx, 6, 0, COLORS.contour); // skin de Noël
+  }
+
+  // Skin de saison : ambiance (guirlande, neige, couleurs) liée au skin choisi.
+  const SAISON_OPTS = { vars: { '--bg': '#0f2433', '--pink': '#e8394a', '--sky': '#d7f0ff' },
+    fond: 'radial-gradient(circle at 50% 25%,#2c5a4a 0,#0f2433 65%) fixed', theme: '#0f2433' };
+  function appliquerAmbiance() {
+    const k = skinOf(s.skin);
+    if (window.XS) XS.ambiance(k.saison && XS.ouverte(k.saison) ? k.saison : null, SAISON_OPTS);
+  }
+  function saison() {
+    const r = GP.appliquerSaison(s);
+    if (r) { save(); log('skin_saison', { skin: s.skin, auto: r }); }
+    appliquerAmbiance();
+    return r;
   }
 
   const SAY = {
@@ -51,7 +66,7 @@
 
   setInterval(() => { frame++; paint($('pet'), GP.level(s), GP.mood(GP.level(s)), frame, skinOf(s.skin)); }, 450);
   // changement de jour pendant que l'app est ouverte
-  setInterval(() => { const k = s.todayKey; GP.rollover(s); if (k !== s.todayKey) { save(); render(); planReminder(); } }, 60000);
+  setInterval(() => { const k = s.todayKey; GP.rollover(s); if (k !== s.todayKey) { save(); saison(); render(); renderStats(); planReminder(); } }, 60000);
 
   function toast(t) {
     const el = $('toast'); el.textContent = t; el.hidden = false;
@@ -121,7 +136,7 @@
     const moy = Math.round(w.reduce((a, d) => a + d.ml, 0) / 7);
     $('statTxt').textContent = ok + ' jour(s) sur 7 à l’objectif · moyenne ' + moy + ' ml par jour · série : ' + GP.streak(s) + ' jour(s).';
     $('skins').innerHTML = '';
-    for (const k of GP.SKINS) {
+    for (const k of GP.skinsVisibles()) {
       const d = document.createElement('button');
       d.className = 'skin' + (s.skin === k.id ? ' on' : '');
       d.setAttribute('aria-label', k.nom + (k.libre ? '' : ' (verrouillée)'));
@@ -130,7 +145,7 @@
       d.append(cv, document.createTextNode(k.nom));
       if (!k.libre) { const l = document.createElement('span'); l.className = 'lock'; l.textContent = '🔒'; d.appendChild(l); }
       d.onclick = () => {
-        if (k.libre) { s.skin = k.id; save(); renderStats(); render(); }
+        if (GP.choisirSkin(s, k.id)) { save(); if (k.saison) log('skin_saison', { skin: k.id, auto: '' }); appliquerAmbiance(); renderStats(); render(); }
         else openPaywall('bestiole-' + k.id);
       };
       $('skins').appendChild(d);
@@ -287,7 +302,7 @@
 
   if (IS_ANDROID_APP) $('kofi').hidden = true; // règle paiements Google Play
   $('ver').textContent = 'v' + GP.VERSION;
-  syncSettings(); render(); planReminder();
+  saison(); syncSettings(); render(); planReminder();
   if (!s.log.some(e => e.type === 'ouverture' && e.t === GP.dayKey())) log('ouverture', {});
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
