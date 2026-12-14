@@ -1,13 +1,13 @@
 /* Gourde pixel : logique pure (sans DOM), testée par `npm test`.
    Navigateur : window.GP ; Node : require('./www/logic.js'). */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory();
-  else root.GP = factory();
-})(typeof self !== 'undefined' ? self : this, function () {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./saison.js'));
+  else root.GP = factory(root.XS);
+})(typeof self !== 'undefined' ? self : this, function (XS) {
   'use strict';
 
   const APP = 'gourde-pixel';
-  const VERSION = '0.1.4';
+  const VERSION = '0.1.5';
   const STORE_KEY = 'gp_v1';
   const LOG_MAX = 200;
   const GOAL_MIN = 500, GOAL_MAX = 5000, GOAL_DEFAULT = 1500;
@@ -47,6 +47,8 @@
       base: 0,           // ml déjà comptés ce jour avant la liste today (retour d'horloge)
       todayKey: dayKey(),
       skin: 'goutte',
+      saisonVue: '',     // dernière saison où le skin de saison a été mis (ex. 'noel-2026')
+      avantSaison: '',   // skin gratuit à remettre à la fin de la saison
       reminder: 0,
       price: randomPrice(rnd), // prix testé, tiré une fois par appareil (mode mesure)
       log: [],
@@ -74,6 +76,8 @@
     if (typeof o.todayKey === 'string') s.todayKey = o.todayKey;
     if (Number.isFinite(o.base) && o.base > 0 && o.base <= 20000) s.base = o.base;
     if (SKINS.some(k => k.id === o.skin)) s.skin = o.skin;
+    if (typeof o.saisonVue === 'string') s.saisonVue = o.saisonVue;
+    if (SKINS.some(k => k.id === o.avantSaison && !k.saison)) s.avantSaison = o.avantSaison;
     if (INTERVALS.includes(o.reminder)) s.reminder = o.reminder;
     if (PRICES.includes(o.price)) s.price = o.price;
     if (Array.isArray(o.log)) s.log = o.log.filter(e => e && typeof e.type === 'string').slice(-LOG_MAX);
@@ -205,7 +209,8 @@
     { id: 'menthe', nom: 'Menthol', libre: false, corps: '#c9f5d9', ombre: '#83d6a3', eau: '#1fae8a', eau2: '#5fd8b5' },
     { id: 'peche', nom: 'Pêchou', libre: false, corps: '#ffd9c2', ombre: '#f2a582', eau: '#ff7d6b', eau2: '#ffab9b' },
     { id: 'nuit', nom: 'Minuit', libre: false, corps: '#cfc6ff', ombre: '#9a8cf0', eau: '#5a3df0', eau2: '#8f7bff' },
-    { id: 'citron', nom: 'Zesty', libre: false, corps: '#fff3a8', ombre: '#ecd25b', eau: '#f0a500', eau2: '#ffc94a' }
+    { id: 'citron', nom: 'Zesty', libre: false, corps: '#fff3a8', ombre: '#ecd25b', eau: '#f0a500', eau2: '#ffc94a' },
+    { id: 'noel', nom: 'Noël', libre: true, saison: 'noel', bonnet: true, corps: '#f4fbff', ombre: '#c9dbef', eau: '#3d8bff', eau2: '#79b8ff' }
   ];
 
   /**
@@ -276,6 +281,43 @@
     return px;
   }
 
+  /* ---------- Skins de saison (module commun saison.js) ---------- */
+  const saisonOuverte = (k, now) => !k.saison || !!(XS && XS.ouverte(k.saison, now));
+
+  /** Skins proposés à cette date : les skins de saison n'apparaissent que pendant leur saison. */
+  function skinsVisibles(now) { return SKINS.filter(k => saisonOuverte(k, now)); }
+
+  /**
+   * Début de saison : le skin de saison est mis une fois par an (on garde le skin d'avant).
+   * Fin de saison : retour automatique au skin d'avant (gratuit), sinon au skin de base.
+   * Renvoie 'debut', 'fin' ou ''.
+   */
+  function appliquerSaison(s, now) {
+    const cur = SKINS.find(k => k.id === s.skin);
+    if (cur && cur.saison && !saisonOuverte(cur, now)) {
+      const av = SKINS.find(k => k.id === s.avantSaison && k.libre && !k.saison);
+      s.skin = av ? av.id : 'goutte'; s.avantSaison = '';
+      return 'fin';
+    }
+    const z = XS && XS.active(now);
+    const sk = z && SKINS.find(k => k.saison === z);
+    if (sk && s.saisonVue !== XS.cle(z, now)) {
+      s.saisonVue = XS.cle(z, now);
+      if (s.skin !== sk.id) { s.avantSaison = s.skin; s.skin = sk.id; return 'debut'; }
+    }
+    return '';
+  }
+
+  /** Choix d'un skin par la personne (gratuit seulement) : renvoie false si refusé. */
+  function choisirSkin(s, id, now) {
+    const k = SKINS.find(x => x.id === id);
+    if (!k || !k.libre || !saisonOuverte(k, now)) return false;
+    if (k.saison) { if (!SKINS.some(x => x.id === s.skin && x.saison)) s.avantSaison = s.skin; }
+    else s.avantSaison = '';
+    s.skin = id;
+    return true;
+  }
+
   /** Raccourci d'icône (appui long, manifeste « shortcuts ») : lit ?action=… et dit quoi faire.
    *  « verre » reprend la taille du dernier verre du jour, sinon 250 ml. */
   function shortcutAction(search, s) {
@@ -290,7 +332,7 @@
   }
 
   return {
-    APP, VERSION, STORE_KEY, LOG_MAX, GOAL_MIN, GOAL_MAX, GOAL_DEFAULT, GLASSES, PRICES, INTERVALS, SKINS,
+    APP, VERSION, STORE_KEY, LOG_MAX, GOAL_MIN, GOAL_MAX, GOAL_DEFAULT, GLASSES, PRICES, INTERVALS, SKINS, skinsVisibles, appliquerSaison, choisirSkin,
     dayKey, addDays, clampGoal, freshState, loadState, rollover, todayMl, drink, undo, setGoal,
     level, mood, streak, week, logEvent, feedbackExport, feedbackSummary, sprite, shortcutAction
   };
