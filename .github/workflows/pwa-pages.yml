@@ -34,7 +34,7 @@ jobs:
           set -e
           test -f "$APP_DIR/index.html"
           M=$(ls "$APP_DIR"/manifest.webmanifest "$APP_DIR"/manifest.json 2>/dev/null | head -1); test -n "$M"
-          node -e "const m=require('./$M'); for (const k of ['name','start_url','icons']) if(!m[k]) {console.error('manifeste : '+k+' manquant'); process.exit(1)}"
+          node -e "const m=JSON.parse(require('fs').readFileSync('$M','utf8')); for (const k of ['name','start_url','icons']) if(!m[k]) {console.error('manifeste : '+k+' manquant'); process.exit(1)}"
           if [ -f "$SW_FILE" ]; then
             if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
               V="${GITHUB_REF_NAME#v}"; grep -q "$V" "$SW_FILE" || { echo "Le service worker ne porte pas la version $V : changer VERSION"; exit 1; }
