@@ -2,6 +2,8 @@
 const { chromium } = require('playwright');
 (async () => {
   const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 390, height: 844 } });
+  // Serveur du compte joint (offres pixous, compte) : l'atelier n'a pas de réseau, on répond « rien d'ouvert ».
+  await p.route('https://compte.xlndrlab.online/**', r => r.fulfill({ status: 200, contentType: 'application/json', body: '{"offres":[]}' }));
   const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
   await p.goto('http://localhost:8080/'); await p.waitForTimeout(800);
   await p.screenshot({ path: process.env.SHOT_DIR ? process.env.SHOT_DIR + '/1-vide.png' : '/tmp/gp-1.png' });
