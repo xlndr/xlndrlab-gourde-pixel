@@ -7,7 +7,7 @@
   'use strict';
 
   const APP = 'gourde-pixel';
-  const VERSION = '0.1.5';
+  const VERSION = '0.1.6';
   const STORE_KEY = 'gp_v1';
   const LOG_MAX = 200;
   const GOAL_MIN = 500, GOAL_MAX = 5000, GOAL_DEFAULT = 1500;
@@ -292,10 +292,11 @@
    * Fin de saison : retour automatique au skin d'avant (gratuit), sinon au skin de base.
    * Renvoie 'debut', 'fin' ou ''.
    */
-  function appliquerSaison(s, now) {
+  // premium (facultatif) : fonction k => bool, vraie si le compte xlndr lab débloque ce skin (règle I-044).
+  function appliquerSaison(s, now, premium) {
     const cur = SKINS.find(k => k.id === s.skin);
     if (cur && cur.saison && !saisonOuverte(cur, now)) {
-      const av = SKINS.find(k => k.id === s.avantSaison && k.libre && !k.saison);
+      const av = SKINS.find(k => k.id === s.avantSaison && (k.libre || (premium && premium(k))) && !k.saison);
       s.skin = av ? av.id : 'goutte'; s.avantSaison = '';
       return 'fin';
     }
@@ -309,9 +310,9 @@
   }
 
   /** Choix d'un skin par la personne (gratuit seulement) : renvoie false si refusé. */
-  function choisirSkin(s, id, now) {
+  function choisirSkin(s, id, now, premium) {
     const k = SKINS.find(x => x.id === id);
-    if (!k || !k.libre || !saisonOuverte(k, now)) return false;
+    if (!k || !(k.libre || (premium && premium(k))) || !saisonOuverte(k, now)) return false;
     if (k.saison) { if (!SKINS.some(x => x.id === s.skin && x.saison)) s.avantSaison = s.skin; }
     else s.avantSaison = '';
     s.skin = id;
