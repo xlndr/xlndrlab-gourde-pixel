@@ -3,6 +3,12 @@
   'use strict';
   // Compte xlndr lab : premium donné par l'admin. Règle I-044 : un skin sorti après la version figée n'est pas inclus.
   const PREM = k => !!(window.XlndrCompte && XlndrCompte.aAcces((k && k.depuis) || '0.1.0'));
+  // Pixous : une bestiole verrouillée peut se débloquer en pixous quand son offre est ouverte côté serveur (« skin:<id> »).
+  // Sans offre ouverte, rien ne change : la fenêtre de mesure d'avant reste.
+  const pxObjet = k => 'skin:' + k.id;
+  const pxOffre = k => window.XlndrPixous ? XlndrPixous.offre(pxObjet(k)) : null;
+  const pxPossede = k => !!(window.XlndrPixous && XlndrPixous.possede(pxObjet(k)));
+  const ACCES = k => PREM(k) || pxPossede(k);
   const GP = window.GP;
   const $ = id => document.getElementById(id);
   const IS_ANDROID_APP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
@@ -141,14 +147,15 @@
     for (const k of GP.skinsVisibles()) {
       const d = document.createElement('button');
       d.className = 'skin' + (s.skin === k.id ? ' on' : '');
-      const ouvert = k.libre || PREM(k);
-      d.setAttribute('aria-label', k.nom + (ouvert ? '' : ' (verrouillée)'));
+      const ouvert = k.libre || ACCES(k), px = ouvert ? null : pxOffre(k);
+      d.setAttribute('aria-label', k.nom + (ouvert ? '' : px ? ' (verrouillée, ' + px.prix + ' pixous)' : ' (verrouillée)'));
       const cv = document.createElement('canvas'); cv.width = cv.height = 24; cv.className = 'px';
       paint(cv, 0.55, 'contente', 0, k);
       d.append(cv, document.createTextNode(k.nom));
-      if (!ouvert) { const l = document.createElement('span'); l.className = 'lock'; l.textContent = '🔒'; d.appendChild(l); }
+      if (!ouvert) { const l = document.createElement('span'); l.className = 'lock'; l.textContent = px ? '🔒 ' + px.prix : '🔒'; d.appendChild(l); }
       d.onclick = () => {
-        if (GP.choisirSkin(s, k.id, undefined, PREM)) { save(); if (k.saison) log('skin_saison', { skin: k.id, auto: '' }); appliquerAmbiance(); renderStats(); render(); }
+        if (GP.choisirSkin(s, k.id, undefined, ACCES)) { save(); if (k.saison) log('skin_saison', { skin: k.id, auto: '' }); appliquerAmbiance(); renderStats(); render(); }
+        else if (px) XlndrPixous.debloquer(pxObjet(k)).then(ok => { if (ok) { log('skin_pixous', { skin: k.id, prix: px.prix }); d.onclick(); } });
         else openPaywall('bestiole-' + k.id);
       };
       $('skins').appendChild(d);
@@ -316,8 +323,8 @@
   }
   $('compte').onclick = () => { if (window.XlndrCompte) XlndrCompte.ouvrir(); };
   if (window.XlndrCompte) XlndrCompte.init({ app: 'gourde-pixel', nom: 'Gourde pixel', accent: '#bfe9ff', onChange: updCompte }); else updCompte();
-  // Pixous (kit commun) : solde visible pour une personne connectée qui en a. Aucun objet payant dans cette app (mode mesure).
-  if (window.XlndrCompte && window.XlndrPixous) { XlndrPixous.badge($('pixous')); XlndrPixous.init({ app: 'gourde-pixel', nom: 'Gourde pixel' }); }
+  // Pixous (kit commun) : solde visible pour une personne connectée qui en a. Bestioles verrouillées payables en pixous quand leur offre est ouverte.
+  if (window.XlndrCompte && window.XlndrPixous) { XlndrPixous.badge($('pixous')); XlndrPixous.init({ app: 'gourde-pixel', nom: 'Gourde pixel', onChange: () => renderStats() }); }
   saison(); syncSettings(); render(); planReminder();
 
   // Raccourcis d'icône (appui long sur l'icône, Android) : un geste, rien ne quitte le téléphone.
