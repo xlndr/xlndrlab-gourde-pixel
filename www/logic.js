@@ -259,8 +259,9 @@
         for (let i = 0; i < 4; i++) px.push({ x: ex + i, y: ey + 2, c: 'contour' });
         px.push({ x: ex, y: ey + 1, c: 'contour' });
       } else {
-        for (let dx = 0; dx < 3; dx++) for (let dy = 0; dy < 4; dy++) px.push({ x: ex + dx, y: ey + dy, c: 'contour' });
-        px.push({ x: ex, y: ey, c: 'reflet' }, { x: ex + 1, y: ey + 3, c: 'reflet' });
+        const ox = ex > 15 ? ex + 1 : ex; // miroir exact de l'œil gauche
+        for (let dx = 0; dx < 3; dx++) for (let dy = 0; dy < 4; dy++) px.push({ x: ox + dx, y: ey + dy, c: 'contour' });
+        px.push({ x: ox, y: ey, c: 'reflet' }, { x: ox + 1, y: ey + 3, c: 'reflet' });
       }
     }
     // joues
