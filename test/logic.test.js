@@ -100,10 +100,10 @@ test('journal plafonné, export xlndr-feedback/v1 sans identifiant durable', () 
   assert.match(GP.feedbackSummary(ex), /1 note/);
 });
 
-test('sprite : grille 24×24, eau seulement si le niveau monte', () => {
+test('sprite : grille 32×32, eau seulement si le niveau monte', () => {
   for (const md of ['assoiffee', 'tranquille', 'contente', 'radieuse']) {
     const px = GP.sprite(0.5, md, 0);
-    assert.ok(px.every(p => p.x >= 0 && p.x < 24 && p.y >= 0 && p.y < 24));
+    assert.ok(px.every(p => p.x >= 0 && p.x < 32 && p.y >= 0 && p.y < 32));
   }
   assert.equal(GP.sprite(0, 'tranquille', 0).filter(p => p.c === 'eau').length, 0);
   const a = GP.sprite(0.3, 'tranquille', 0).filter(p => p.c === 'eau').length;

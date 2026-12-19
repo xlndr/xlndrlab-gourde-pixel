@@ -214,32 +214,30 @@
   ];
 
   /**
-   * Bestiole sur une grille 24×24, construite par formes (pas de sprite copié).
+   * Bestiole sur une grille 32×32, construite par formes (pas de sprite copié).
    * Rend une liste de pixels { x, y, c } où c est un nom de teinte.
    */
   function sprite(lv, md, frame) {
-    const W = 24, H = 24, px = [];
-    const cx = 11.5, cy = 14, rx = 9.6, ry = 8.4;
+    const W = 32, H = 32, px = [];
+    const cx = 15.5, cy = 19, rx = 12.6, ry = 10.8;
     const inBody = (x, y) => {
       const dx = (x - cx) / rx, dy = (y - cy) / ry;
       if (dx * dx + dy * dy <= 1) return true;
-      // petites oreilles en goutte
-      if ((x === 6 || x === 7) && y === 5) return true;
-      if ((x === 16 || x === 17) && y === 5) return true;
-      if ((x === 7 && y === 4) || (x === 16 && y === 4)) return true;
+      // petites oreilles rondes
+      for (const ox of [9.5, 21.5]) { const ex = (x - ox) / 2.6, ey = (y - 7.2) / 2.6; if (ex * ex + ey * ey <= 1) return true; }
       // pieds
-      if (y === 23 && (x === 6 || x === 7 || x === 16 || x === 17)) return true;
+      if (y >= 30 && ((x >= 8 && x <= 11) || (x >= 20 && x <= 23))) return true;
       return false;
     };
     const grid = [];
     for (let y = 0; y < H; y++) { grid.push([]); for (let x = 0; x < W; x++) grid[y].push(inBody(x, y)); }
-    const top = 6, bottom = 22;
+    const top = 9, bottom = 29;
     const wl = Math.round(bottom - lv * (bottom - top + 1)); // ligne d'eau
     const wave = frame % 2;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       if (grid[y][x]) {
         let c = 'corps';
-        const edge = !grid[y][x + 1] || !grid[y + 1] || !grid[y + 1][x];
+        const edge = !grid[y][x + 1] || !grid[y + 1] || !grid[y + 1][x] || (!grid[y + 1][x + 1] && x > cx);
         if (edge) c = 'ombre';
         if (lv > 0 && y > wl) c = 'eau';
         else if (lv > 0 && y === wl && (x + wave) % 3 !== 0 && y <= bottom) c = 'eau2';
@@ -249,34 +247,37 @@
         if (n) px.push({ x, y, c: 'contour' });
       }
     }
-    // reflet
-    px.push({ x: 6, y: 9, c: 'reflet' }, { x: 7, y: 8, c: 'reflet' }, { x: 5, y: 10, c: 'reflet' });
-    // yeux
+    // reflet (brillance en haut à gauche, en deux traits)
+    px.push({ x: 6, y: 12, c: 'reflet' }, { x: 7, y: 11, c: 'reflet' }, { x: 8, y: 11, c: 'reflet' }, { x: 5, y: 13, c: 'reflet' }, { x: 5, y: 14, c: 'reflet' });
+    // yeux (3 px de large)
     const blink = frame % 12 === 11;
-    const eyes = [[8, 12], [15, 12]];
+    const eyes = [[9, 16], [19, 16]];
     for (const [ex, ey] of eyes) {
       if (md === 'radieuse' || blink) {
-        px.push({ x: ex - 1, y: ey + 1, c: 'contour' }, { x: ex, y: ey, c: 'contour' }, { x: ex + 1, y: ey + 1, c: 'contour' });
+        px.push({ x: ex, y: ey + 2, c: 'contour' }, { x: ex + 1, y: ey + 1, c: 'contour' }, { x: ex + 2, y: ey + 1, c: 'contour' }, { x: ex + 3, y: ey + 2, c: 'contour' });
       } else if (md === 'assoiffee') {
-        px.push({ x: ex - 1, y: ey + 1, c: 'contour' }, { x: ex, y: ey + 1, c: 'contour' }, { x: ex + 1, y: ey + 1, c: 'contour' });
+        for (let i = 0; i < 4; i++) px.push({ x: ex + i, y: ey + 2, c: 'contour' });
+        px.push({ x: ex, y: ey + 1, c: 'contour' });
       } else {
-        px.push({ x: ex, y: ey, c: 'contour' }, { x: ex + 1, y: ey, c: 'contour' }, { x: ex, y: ey + 1, c: 'contour' }, { x: ex + 1, y: ey + 1, c: 'contour' }, { x: ex, y: ey, c: 'reflet' });
+        for (let dx = 0; dx < 3; dx++) for (let dy = 0; dy < 4; dy++) px.push({ x: ex + dx, y: ey + dy, c: 'contour' });
+        px.push({ x: ex, y: ey, c: 'reflet' }, { x: ex + 1, y: ey + 3, c: 'reflet' });
       }
     }
     // joues
-    if (md !== 'assoiffee') px.push({ x: 6, y: 15, c: 'joue' }, { x: 7, y: 15, c: 'joue' }, { x: 17, y: 15, c: 'joue' }, { x: 18, y: 15, c: 'joue' });
+    if (md !== 'assoiffee') px.push({ x: 6, y: 21, c: 'joue' }, { x: 7, y: 21, c: 'joue' }, { x: 8, y: 21, c: 'joue' }, { x: 23, y: 21, c: 'joue' }, { x: 24, y: 21, c: 'joue' }, { x: 25, y: 21, c: 'joue' });
     // bouche
     if (md === 'radieuse') {
-      for (let x = 10; x <= 13; x++) px.push({ x, y: 16, c: 'contour' });
-      px.push({ x: 11, y: 17, c: 'langue' }, { x: 12, y: 17, c: 'langue' });
+      for (let x = 13; x <= 18; x++) px.push({ x, y: 22, c: 'contour' });
+      for (let x = 14; x <= 17; x++) px.push({ x, y: 23, c: 'langue' });
+      px.push({ x: 14, y: 24, c: 'langue' }, { x: 15, y: 24, c: 'langue' }, { x: 16, y: 24, c: 'langue' });
     } else if (md === 'contente') {
-      px.push({ x: 10, y: 15, c: 'contour' }, { x: 11, y: 16, c: 'contour' }, { x: 12, y: 16, c: 'contour' }, { x: 13, y: 15, c: 'contour' });
+      px.push({ x: 13, y: 21, c: 'contour' }, { x: 14, y: 22, c: 'contour' }, { x: 15, y: 23, c: 'contour' }, { x: 16, y: 23, c: 'contour' }, { x: 17, y: 22, c: 'contour' }, { x: 18, y: 21, c: 'contour' });
     } else if (md === 'tranquille') {
-      px.push({ x: 11, y: 16, c: 'contour' }, { x: 12, y: 16, c: 'contour' });
+      for (let x = 14; x <= 17; x++) px.push({ x, y: 22, c: 'contour' });
     } else {
-      px.push({ x: 11, y: 17, c: 'contour' }, { x: 12, y: 16, c: 'contour' }, { x: 13, y: 17, c: 'contour' });
+      px.push({ x: 13, y: 24, c: 'contour' }, { x: 14, y: 23, c: 'contour' }, { x: 15, y: 22, c: 'contour' }, { x: 16, y: 22, c: 'contour' }, { x: 17, y: 23, c: 'contour' }, { x: 18, y: 24, c: 'contour' });
       // goutte de sueur
-      px.push({ x: 19, y: 7, c: 'eau2' }, { x: 19, y: 8, c: 'eau' }, { x: 20, y: 8, c: 'eau' });
+      px.push({ x: 27, y: 9, c: 'eau2' }, { x: 26, y: 10, c: 'eau2' }, { x: 27, y: 10, c: 'eau' }, { x: 28, y: 10, c: 'eau' }, { x: 27, y: 11, c: 'eau' }, { x: 28, y: 11, c: 'eau' });
     }
     return px;
   }

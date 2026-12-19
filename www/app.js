@@ -24,12 +24,12 @@
 
   function paint(cv, lv, md, frame, skin) {
     const ctx = cv.getContext('2d');
-    ctx.clearRect(0, 0, 24, 24);
+    ctx.clearRect(0, 0, 32, 32);
     for (const p of GP.sprite(lv, md, frame)) {
       ctx.fillStyle = COLORS[p.c] || skin[p.c] || '#f0f';
       ctx.fillRect(p.x, p.y, 1, 1);
     }
-    if (skin.bonnet && window.XS) XS.dessinerBonnet(ctx, 6, 0, COLORS.contour); // skin de Noël
+    if (skin.bonnet && window.XS) XS.dessinerBonnet(ctx, 10, 1, COLORS.contour); // skin de Noël
   }
 
   // Skin de saison : ambiance (guirlande, neige, couleurs) liée au skin choisi.
@@ -149,7 +149,7 @@
       d.className = 'skin' + (s.skin === k.id ? ' on' : '');
       const ouvert = k.libre || ACCES(k), px = ouvert ? null : pxOffre(k);
       d.setAttribute('aria-label', k.nom + (ouvert ? '' : px ? ' (verrouillée, ' + px.prix + ' pixous)' : ' (verrouillée)'));
-      const cv = document.createElement('canvas'); cv.width = cv.height = 24; cv.className = 'px';
+      const cv = document.createElement('canvas'); cv.width = cv.height = 32; cv.className = 'px';
       paint(cv, 0.55, 'contente', 0, k);
       d.append(cv, document.createTextNode(k.nom));
       if (!ouvert) { const l = document.createElement('span'); l.className = 'lock'; l.textContent = px ? '🔒 ' + px.prix : '🔒'; d.appendChild(l); }
