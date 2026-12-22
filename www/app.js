@@ -81,14 +81,18 @@
     clearTimeout(toast.t); toast.t = setTimeout(() => { el.hidden = true; }, 2600);
   }
 
+  // Mesure anonyme (totaux de la semaine) : rien si le Labo est coupé.
+  function mesure(k) { if (window.XlndrN1 && s.labo !== false) XlndrN1.compter(k); }
+
   function addDrink(ml) {
+    mesure('verres');
     const before = GP.level(s);
     GP.drink(s, ml); save();
     lastMood = ''; render();
     if (navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate(30);
     if (GP.todayMl(s) > 5000 && GP.todayMl(s) - ml <= 5000) toast('Plus de 5 litres aujourd’hui : vérifie que ce n’est pas une erreur (Annuler).');
     if (before < 1 && GP.level(s) >= 1) {
-      if (!s.log.some(e => e.type === 'objectif' && e.t === GP.dayKey())) log('objectif', { valeur: s.goal });
+      if (!s.log.some(e => e.type === 'objectif' && e.t === GP.dayKey())) { log('objectif', { valeur: s.goal }); mesure('objectif'); }
       toast('Objectif atteint ! 🎉');
       maybeRate();
     }
@@ -220,7 +224,7 @@
     for (let i = 1; i <= 5; i++) {
       const b = document.createElement('button');
       b.textContent = '💧'; b.setAttribute('aria-label', i + ' sur 5'); b.style.opacity = .35 + i * .13;
-      b.onclick = () => { log('note_fun', { valeur: i }); s.rated = GP.dayKey(); save(); close('m-rate'); toast(s.labo === false ? 'Labo coupé : rien n’est enregistré' : 'Merci pour ta note !'); };
+      b.onclick = () => { log('note_fun', { valeur: i }); mesure('fun.' + i); s.rated = GP.dayKey(); save(); close('m-rate'); toast(s.labo === false ? 'Labo coupé : rien n’est enregistré' : 'Merci pour ta note !'); };
       $('stars').appendChild(b);
     }
     open('m-rate');
@@ -286,6 +290,7 @@
 
   $('labo').onchange = () => {
     s.labo = $('labo').checked;
+    if (window.XlndrN1) XlndrN1.choisir(s.labo);
     if (!s.labo) s.log = [];
     save(); syncSettings(); toast(s.labo ? 'Labo activé, merci !' : 'Labo coupé et vidé.');
   };
