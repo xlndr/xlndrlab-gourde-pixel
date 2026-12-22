@@ -40,7 +40,7 @@
     if (window.XS) XS.ambiance(k.saison && XS.ouverte(k.saison) ? k.saison : null, SAISON_OPTS);
   }
   function saison() {
-    const r = GP.appliquerSaison(s, undefined, PREM);
+    const r = GP.appliquerSaison(s, undefined, k => PREM(k) || !!(window.XlndrCompte && XlndrCompte.etat().rendu));
     if (r) { save(); log('skin_saison', { skin: s.skin, auto: r }); }
     appliquerAmbiance();
     return r;
