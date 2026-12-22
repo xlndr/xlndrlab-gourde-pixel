@@ -20,7 +20,7 @@ Code visible mais **tous droits réservés** (voir `LICENSE`). Les polices reste
 
 ## Process (comme Party Quest)
 - Une PR = une chose, CI verte, revue par un autre agent avant fusion.
-- **Release / mise en prod = accord du pilote**, une par une : le tag `vX.Y.Z` déclenche la publication Pages (job `prod`). Le proxy des agents refuse de pousser des tags : le pilote publie la release depuis `releases/new?tag=vX.Y.Z&target=main` (un clic).
+- **Release / mise en prod = accord du pilote**, une par une : après son OK, l'équipe fusionne la nouvelle version (`VERSION` de `www/sw.js`) dans `main`, et le workflow publie puis crée la release et le tag `vX.Y.Z`. Plan B : publier la release depuis `releases/new?tag=vX.Y.Z&target=main`.
 - Avant la 1re mise en prod : dépôt public (vérifier l'historique), Pages activé (source « GitHub Actions »), DNS `gourde-pixel` CNAME → `xlndr.github.io` chez OVH, domaine perso dans Settings > Pages.
 
 ## Décisions
