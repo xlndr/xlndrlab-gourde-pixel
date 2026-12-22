@@ -1,6 +1,6 @@
 {
   "name": "gourde-pixel",
-  "version": "0.1.11",
+  "version": "0.1.12",
   "private": true,
   "description": "Gourde pixel : une bestiole pixel qui se remplit quand tu bois (PWA hors ligne, xlndr lab)",
   "scripts": {
