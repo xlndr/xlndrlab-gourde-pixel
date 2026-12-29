@@ -1,0 +1,36 @@
+{
+ "format": "xlndr-app/v1",
+ "app": "gourde-pixel",
+ "nom": "Gourde pixel",
+ "version": "0.1.13",
+ "adresse": "gourde-pixel.xlndrlab.online",
+ "origines": [
+  "https://gourde-pixel.xlndrlab.online"
+ ],
+ "theme": "gourde-pixel",
+ "accent": "#bfe9ff",
+ "consentement": 1,
+ "legal": "modele",
+ "hebergeur": "github",
+ "options": [
+  "son",
+  "signalement"
+ ],
+ "son": {
+  "piste": "cocon",
+  "bouton": "#btnSon"
+ },
+ "exceptions": [],
+ "passe": {
+  "ordre": 2
+ },
+ "lab": {
+  "url": "https://gourde-pixel.xlndrlab.online/",
+  "texte": "Gloup se remplit à chaque verre d'eau.",
+  "cat": [
+   "lifestyle"
+  ],
+  "util": "utile",
+  "icone": "img/gourde-pixel.png"
+ }
+}

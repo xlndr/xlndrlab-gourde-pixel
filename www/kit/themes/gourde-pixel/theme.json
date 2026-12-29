@@ -1,0 +1,8 @@
+{
+  "id": "gourde-pixel",
+  "nom": "Gourde pixel",
+  "description": "Identité de Gourde pixel : nuit bleue, bestiole ciel, soleil jaune.",
+  "acces": "base",
+  "barre": "#14203f",
+  "apercu": ["#14203f", "#bfe9ff", "#ffd34e", "#ff6fa5"]
+}

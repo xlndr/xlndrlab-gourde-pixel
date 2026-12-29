@@ -1,13 +1,13 @@
 /* Gourde pixel : logique pure (sans DOM), testée par `npm test`.
    Navigateur : window.GP ; Node : require('./www/logic.js'). */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./saison.js'));
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./kit/modules/saison.js'));
   else root.GP = factory(root.XS);
 })(typeof self !== 'undefined' ? self : this, function (XS) {
   'use strict';
 
   const APP = 'gourde-pixel';
-  const VERSION = '0.1.12';
+  const VERSION = '0.1.13';
   const STORE_KEY = 'gp_v1';
   const LOG_MAX = 200;
   const GOAL_MIN = 500, GOAL_MAX = 5000, GOAL_DEFAULT = 1500;
