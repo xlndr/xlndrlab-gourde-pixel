@@ -1,0 +1,14 @@
+/* Thème « Gourde pixel » : identité de l'app (thème de base). Mêmes couleurs qu'avant la migration. */
+:root[data-xk-theme="gourde-pixel"] {
+  --xk-fond: #14203f;
+  --xk-fond-2: #1e3164;
+  --xk-encre: #14203f;
+  --xk-texte: #f4fbff;
+  --xk-papier: #f4fbff;
+  --xk-accent: #ffd34e;
+  --xk-accent-2: #bfe9ff;
+  --xk-accent-3: #3d8bff;
+  --xk-accent-4: #ff6fa5;
+  --xk-succes: #6fdc9a;
+  --xk-alerte: #ff9a3c;
+}

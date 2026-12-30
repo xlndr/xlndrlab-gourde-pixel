@@ -1,14 +1,14 @@
 /* Gourde pixel : interface. Toute la logique testable est dans logic.js (window.GP). */
 (function () {
   'use strict';
-  // Compte xlndr lab : premium donné par l'admin. Règle I-044 : un skin sorti après la version figée n'est pas inclus.
-  const PREM = k => !!(window.XlndrCompte && XlndrCompte.aAcces((k && k.depuis) || '0.1.0'));
-  // Pixous : une bestiole verrouillée peut se débloquer en pixous quand son offre est ouverte côté serveur (« skin:<id> »).
-  // Sans offre ouverte, rien ne change : la fenêtre de mesure d'avant reste.
+  // Socle commun : une bestiole payante est un droit « skin:<id> » (kit/droits.json). Une seule question : XlndrPixous.possede().
+  // Il couvre le premium (règle I-044 : une bestiole sortie après la version figée n'est pas incluse), un déblocage en pixous et un avantage offert.
+  // Une bestiole verrouillée peut se débloquer en pixous quand son offre est ouverte côté serveur. Sans offre ouverte, la fenêtre de mesure d'avant reste.
   const pxObjet = k => 'skin:' + k.id;
   const pxOffre = k => window.XlndrPixous ? XlndrPixous.offre(pxObjet(k)) : null;
   const pxPossede = k => !!(window.XlndrPixous && XlndrPixous.possede(pxObjet(k)));
-  const ACCES = k => PREM(k) || pxPossede(k);
+  const ACCES = pxPossede;
+  const PREMIUM = () => !!(window.XlndrPixous && XlndrPixous.possede('statut:premium')); // la personne a le premium (offre « à vie » inutile) : un droit comme les autres
   const GP = window.GP;
   const $ = id => document.getElementById(id);
   const IS_ANDROID_APP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
@@ -35,12 +35,19 @@
   // Skin de saison : ambiance (guirlande, neige, couleurs) liée au skin choisi.
   const SAISON_OPTS = { vars: { '--bg': '#0f2433', '--pink': '#e8394a', '--sky': '#d7f0ff' },
     fond: 'radial-gradient(circle at 50% 25%,#2c5a4a 0,#0f2433 65%) fixed', theme: '#0f2433' };
+  // L'ambiance du skin de Noël est tenue par l'app (XS.reserver) : le kit des thèmes ne l'éteint pas. Dès que le skin change, la main revient au kit.
+  let ambianceApp = false;
   function appliquerAmbiance() {
+    if (!window.XS) return;
     const k = skinOf(s.skin);
-    if (window.XS) XS.ambiance(k.saison && XS.ouverte(k.saison) ? k.saison : null, SAISON_OPTS);
+    if (k.saison && XS.ouverte(k.saison)) { XS.reserver(true); ambianceApp = true; XS.ambiance(k.saison, SAISON_OPTS); }
+    else if (ambianceApp) { // rend la main au kit : il rallume son propre décor de saison s'il y en a un
+      ambianceApp = false; XS.reserver(false); XS.ambiance(null, SAISON_OPTS);
+      if (window.XK && XK.rafraichir) XK.rafraichir();
+    }
   }
   function saison() {
-    const r = GP.appliquerSaison(s, undefined, k => PREM(k) || !!(window.XlndrCompte && XlndrCompte.etat().rendu));
+    const r = GP.appliquerSaison(s, undefined, k => pxPossede(k) || !!(window.XlndrCompte && XlndrCompte.etat().rendu));
     if (r) { save(); log('skin_saison', { skin: s.skin, auto: r }); }
     appliquerAmbiance();
     return r;
@@ -81,10 +88,10 @@
     clearTimeout(toast.t); toast.t = setTimeout(() => { el.hidden = true; }, 2600);
   }
 
-  // Mesure anonyme (totaux de la semaine) : rien si le Labo est coupé.
-  function mesure(k) { if (window.XlndrN1 && s.labo !== false) XlndrN1.compter(k); }
+  // Mesure anonyme (totaux de la semaine, module commun XlndrLabo) : rien si le Labo est coupé.
+  function mesure(k) { if (window.XlndrLabo && s.labo !== false) XlndrLabo.compter(k); }
   // Labo déjà coupé : on efface les totaux en attente et on ne compte plus.
-  if (s.labo === false && window.XlndrN1) XlndrN1.choisir(false);
+  if (s.labo === false && window.XlndrLabo) XlndrLabo.choisir(false);
 
   function addDrink(ml) {
     mesure('verres');
@@ -171,7 +178,7 @@
   // Offre « à vie » en mode mesure : rien n'est vendu.
   let payFrom = '';
   function openPaywall(from) {
-    if (PREM({})) { XlndrCompte.ouvrir(); return; } // déjà premium : pas de fausse porte
+    if (PREMIUM()) { XlndrCompte.ouvrir(); return; } // déjà premium : pas de fausse porte
     payFrom = from;
     $('price').textContent = s.price;
     log('paywall', { depuis: from, action: 'ouvert', prix: s.price });
@@ -292,7 +299,7 @@
 
   $('labo').onchange = () => {
     s.labo = $('labo').checked;
-    if (window.XlndrN1) XlndrN1.choisir(s.labo);
+    if (window.XlndrLabo) XlndrLabo.choisir(s.labo);
     if (!s.labo) s.log = [];
     save(); syncSettings(); toast(s.labo ? 'Labo activé, merci !' : 'Labo coupé et vidé.');
   };
@@ -325,14 +332,20 @@
     const e = window.XlndrCompte ? XlndrCompte.etat() : null;
     $('compteTxt').textContent = !e ? 'Compte indisponible.' : !e.connecte ? 'Facultatif : garde ton premium, tes thèmes et tes médailles dans toutes les apps xlndr lab.' : (e.premium ? '★ Premium · ' : 'Connecté·e · ') + e.email;
     $('compte').textContent = e && e.connecte ? 'MON COMPTE' : 'ME CONNECTER';
-    $('buy').hidden = PREM({});
+    $('buy').hidden = PREMIUM();
     if (!$('s-stats').hidden || !$('s-set').hidden) renderStats();
   }
-  $('compte').onclick = () => { if (window.XlndrCompte) XlndrCompte.ouvrir(); };
-  if (window.XlndrCompte) XlndrCompte.init({ app: 'gourde-pixel', nom: 'Gourde pixel', accent: '#bfe9ff', onChange: updCompte }); else updCompte();
-  // Pixous (kit commun) : solde visible pour une personne connectée qui en a. Bestioles verrouillées payables en pixous quand leur offre est ouverte.
-  if (window.XlndrCompte && window.XlndrPixous) { XlndrPixous.badge($('pixous')); XlndrPixous.init({ app: 'gourde-pixel', nom: 'Gourde pixel', onChange: () => renderStats() }); }
+  // Compte, pixous, thèmes, consentement, installation, son, hors ligne : le socle (xlndr-socle.js) branche tout et ouvre les fenêtres des boutons data-xs.
+  // Quand le compte ou les droits changent (connexion, déconnexion, déblocage, avantage offert ou retiré), il envoie « xs-droits » : on redessine.
+  addEventListener('xs-droits', () => { updCompte(); saison(); render(); });
+  updCompte();
   saison(); syncSettings(); render(); planReminder();
+  // Comptage de niveau 1 déjà déclaré dans kit/collecte.json : ouvertures, et installations (une fois par appareil, même clé qu'avant : personne n'est recompté).
+  mesure('ouvertures');
+  try {
+    const nomInst = 'xlndr-n1-gourde-pixel-inst';
+    if (!localStorage.getItem(nomInst) && (navigator.standalone === true || matchMedia('(display-mode: standalone)').matches)) { mesure('installations'); localStorage.setItem(nomInst, '1'); }
+  } catch (e) { /* stockage bloqué */ }
 
   // Raccourcis d'icône (appui long sur l'icône, Android) : un geste, rien ne quitte le téléphone.
   const sc = GP.shortcutAction(location.search, s);
@@ -344,7 +357,4 @@
   }
   if (!s.log.some(e => e.type === 'ouverture' && e.t === GP.dayKey())) log('ouverture', {});
 
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-    navigator.serviceWorker.register('sw.js').catch(() => {});
-  }
 })();

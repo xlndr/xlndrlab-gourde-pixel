@@ -1,0 +1,12 @@
+{
+ "format": "xlndr-droits/v1",
+ "app": "gourde-pixel",
+ "nom": "Gourde pixel",
+ "avantages": [
+  { "objet": "statut:premium", "nom": "Premium (offre Gourde à vie)", "depuis": "0.1.0", "premium": true },
+  { "objet": "skin:menthe", "nom": "Bestiole Menthol", "depuis": "0.1.0", "premium": true },
+  { "objet": "skin:peche", "nom": "Bestiole Pêchou", "depuis": "0.1.0", "premium": true },
+  { "objet": "skin:nuit", "nom": "Bestiole Minuit", "depuis": "0.1.0", "premium": true },
+  { "objet": "skin:citron", "nom": "Bestiole Zesty", "depuis": "0.1.0", "premium": true }
+ ]
+}
